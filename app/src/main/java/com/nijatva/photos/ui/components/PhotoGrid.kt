@@ -59,8 +59,10 @@ private sealed interface GridEntry {
 fun PhotoGrid(
     media: List<MediaItem>,
     favorites: Set<Long>,
-    selected: Set<Long> = emptySet(),
     onOpenPhoto: (MediaItem) -> Unit,
+    // Selection is opt-in and comes after onOpenPhoto, so the existing callers that pass
+    // media, favorites and onOpenPhoto positionally keep compiling.
+    selected: Set<Long> = emptySet(),
     onToggleSelect: (MediaItem) -> Unit = {},
     extraContent: (LazyGridScope.() -> Unit)? = null
 ) {
