@@ -19,7 +19,6 @@
         android:maxSdkVersion="28" />
 
     <queries>
-        <package android:name="com.vasudev.photoeditor" />
         <!-- The Nijatva family. Declaring them keeps the hand-offs working on
              Android 11+, where an app cannot see (or launch) packages it has not
              asked about. Missing ones simply fail over to the system chooser. -->

@@ -1,9 +1,15 @@
 package com.nijatva.photos.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.MediaStore
+import android.widget.Toast
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Image
@@ -43,8 +49,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,7 +118,66 @@ fun PhotosScreen(
         if (newestFirst) media else media.asReversed()
     }
 
+    // ---- multi-select ----
+    var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val selectedItems = remember(selected, sortedMedia) {
+        sortedMedia.filter { it.id in selected }
+    }
+    BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
+
+    val deleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            selected = emptySet()
+            vm.refresh()
+        }
+    }
+
+    fun shareSelected() {
+        val uris = ArrayList(selectedItems.map { Uri.parse(it.uri) })
+        if (uris.isEmpty()) return
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "*/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "Share"))
+        selected = emptySet()
+    }
+
+    fun favouriteSelected() {
+        selectedItems.forEach { vm.toggleFavorite(it.id) }
+        selected = emptySet()
+    }
+
+    fun deleteSelected() {
+        val uris = selectedItems.map { Uri.parse(it.uri) }
+        if (uris.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val request = MediaStore.createDeleteRequest(context.contentResolver, uris)
+            deleteLauncher.launch(
+                IntentSenderRequest.Builder(request.intentSender).build()
+            )
+        } else {
+            Toast.makeText(
+                context,
+                "Deleting needs Android 11 or newer",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
+        if (selected.isNotEmpty()) {
+            SelectionBar(
+                count = selected.size,
+                onClose = { selected = emptySet() },
+                onShare = { shareSelected() },
+                onFavourite = { favouriteSelected() },
+                onDelete = { deleteSelected() }
+            )
+        } else {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -149,6 +218,7 @@ fun PhotosScreen(
                 }
             }
         }
+        }
         when {
             !granted -> PermissionNeeded { permissionLauncher.launch(permissions) }
 
@@ -167,7 +237,15 @@ fun PhotosScreen(
                 )
             }
 
-            else -> PhotoGrid(sortedMedia, favorites, onOpenPhoto) {
+            else -> PhotoGrid(
+                media = sortedMedia,
+                favorites = favorites,
+                selected = selected,
+                onOpenPhoto = onOpenPhoto,
+                onToggleSelect = { item ->
+                    selected = if (item.id in selected) selected - item.id else selected + item.id
+                }
+            ) {
                 if (memories.isNotEmpty()) {
                     item(key = "memories", span = { GridItemSpan(maxCurrentLineSpan) }) {
                         Column {
@@ -209,5 +287,39 @@ private fun PermissionNeeded(onRequest: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onRequest) { Text("Allow access") }
+    }
+}
+
+@Composable
+private fun SelectionBar(
+    count: Int,
+    onClose: () -> Unit,
+    onShare: () -> Unit,
+    onFavourite: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(Icons.Filled.Close, contentDescription = "Cancel selection")
+        }
+        Text(
+            if (count == 1) "1 selected" else "$count selected",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onShare) {
+            Icon(Icons.Filled.Share, contentDescription = "Share")
+        }
+        IconButton(onClick = onFavourite) {
+            Icon(Icons.Filled.Favorite, contentDescription = "Add to favourites")
+        }
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Filled.Delete, contentDescription = "Delete")
+        }
     }
 }

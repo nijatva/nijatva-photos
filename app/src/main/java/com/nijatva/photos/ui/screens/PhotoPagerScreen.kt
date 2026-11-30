@@ -366,9 +366,14 @@ fun PhotoPagerScreen(
                             NijatvaApps.openInGallery(context, current.uri, current.mimeType)
                         })
                         add(SheetAction("Edit in Nijatva Editor", R.drawable.ic_edit) {
-                            // A sibling editor if installed, otherwise our own in-app editor.
+                            // The sibling editor, or a plain message. Opening the in-app
+                            // Photalius editor here made this row lie about what it does.
                             if (!NijatvaApps.editInPhotoEditor(context, current.uri, current.mimeType)) {
-                                onOpenEditor(current.uri)
+                                Toast.makeText(
+                                    context,
+                                    "Nijatva Editor is not installed — use Edit in Photalius",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         })
                         if (current.mimeType?.startsWith("video/") == true) {

@@ -93,16 +93,22 @@ object NijatvaApps {
         return startAny(context, intent, "Open in") || nothingFound(context, "open this item")
     }
 
-    /** ACTION_EDIT in Nijatva Photo Editor, else any editor. Returns false if none. */
+    /**
+     * ACTION_EDIT in Nijatva Photo Editor, and nothing else.
+     *
+     * This used to fall through to a generic "Edit with" chooser. On a phone without the
+     * editor installed that chooser resolved back to this app, so "Edit in Nijatva Editor"
+     * opened the in-app Photalius editor - which is what the separate "Edit in Photalius"
+     * row is for. Returning false lets the caller say the editor is missing instead of
+     * quietly substituting a different editor.
+     */
     fun editInPhotoEditor(context: Context, uri: String, mime: String?): Boolean {
+        if (!isInstalled(context, PHOTO_EDITOR)) return false
         val intent = Intent(Intent.ACTION_EDIT).apply {
             setDataAndType(Uri.parse(uri), mime ?: "image/*")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
-        if (startOn(context, intent, PHOTO_EDITOR)) return true
-        // no editor at all → caller decides (e.g. use the in-app editor)
-        return context.packageManager.resolveActivity(intent, 0) != null &&
-            startAny(context, intent, "Edit with")
+        return startOn(context, intent, PHOTO_EDITOR)
     }
 
     /** Plays a video in Nijatva Video Player, else any player. */

@@ -1,7 +1,10 @@
 package com.nijatva.photos.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +15,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -50,7 +59,9 @@ private sealed interface GridEntry {
 fun PhotoGrid(
     media: List<MediaItem>,
     favorites: Set<Long>,
+    selected: Set<Long> = emptySet(),
     onOpenPhoto: (MediaItem) -> Unit,
+    onToggleSelect: (MediaItem) -> Unit = {},
     extraContent: (LazyGridScope.() -> Unit)? = null
 ) {
     val entries = remember(media) { groupByDay(media) }
@@ -73,23 +84,41 @@ fun PhotoGrid(
                     key = "photo-${entry.item.id}",
                     contentType = "photo"
                 ) {
-                    PhotoCell(entry.item) { onOpenPhoto(entry.item) }
+                    val selecting = selected.isNotEmpty()
+                    PhotoCell(
+                        item = entry.item,
+                        selected = entry.item.id in selected,
+                        selectionMode = selecting,
+                        onClick = {
+                            if (selecting) onToggleSelect(entry.item) else onOpenPhoto(entry.item)
+                        },
+                        onLongClick = { onToggleSelect(entry.item) }
+                    )
                 }
             }
         }
     }
 }
 
+/** "Today", "Yesterday", "30 Nov" for this year, "30 Nov 2024" for older days. */
+private fun dayLabel(date: java.time.LocalDate, today: java.time.LocalDate): String = when {
+    date == today -> "Today"
+    date == today.minusDays(1) -> "Yesterday"
+    date.year == today.year -> DateTimeFormatter.ofPattern("d MMM").format(date)
+    else -> DateTimeFormatter.ofPattern("d MMM yyyy").format(date)
+}
+
 private fun groupByDay(media: List<MediaItem>): List<GridEntry> {
-    val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy")
     val zone = ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
     val entries = mutableListOf<GridEntry>()
     // media is sorted newest-first; groupBy preserves that order.
     media.groupBy { Instant.ofEpochMilli(it.dateTakenMillis).atZone(zone).toLocalDate() }
         .forEach { (_, items) ->
             entries += GridEntry.Header(
-                formatter.format(
-                    Instant.ofEpochMilli(items.first().dateTakenMillis).atZone(zone)
+                dayLabel(
+                    Instant.ofEpochMilli(items.first().dateTakenMillis).atZone(zone).toLocalDate(),
+                    today
                 ),
                 items.size
             )
@@ -107,23 +136,38 @@ fun DayHeader(label: String, count: Int) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.titleSmall)
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
         Text(
             if (count == 1) "1 item" else "$count items",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 8.dp)
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhotoCell(item: MediaItem, onOpen: () -> Unit) {
+fun PhotoCell(
+    item: MediaItem,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
+) {
     Box(
         Modifier
             .padding(0.5.dp)
             .aspectRatio(1f)
             .clip(RoundedCornerShape(2.dp))
-            .clickable(onClick = onOpen)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         AsyncImage(
             model = item.uri,
@@ -142,6 +186,38 @@ fun PhotoCell(item: MediaItem, onOpen: () -> Unit) {
                     .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp)
             )
+        }
+        if (selectionMode) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                        else Color.Transparent
+                    )
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else Color.Black.copy(alpha = 0.35f)
+                    )
+                    .border(1.5.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "Selected",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
         }
     }
 }
