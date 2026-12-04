@@ -156,6 +156,8 @@ fun PhotoPagerScreen(
     }
     var menuOpen by remember { mutableStateOf(false) }
     var pendingRename by remember { mutableStateOf<String?>(null) }
+    // Whether the on-image Select text mode is open for the current photo.
+    var selectTextOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     if (media.isEmpty()) {
@@ -442,6 +444,12 @@ fun PhotoPagerScreen(
                         SheetAction("Lens analysis", R.drawable.ic_lens) {
                             onOpenLens(current.id)
                         },
+                        SheetAction("Select text", R.drawable.ic_lens) {
+                            // The photo stays on screen and the recognised lines are highlighted
+                            // on it: long-press a line, drag to extend, then Copy, Select all or
+                            // Share from the pill at the bottom.
+                            selectTextOpen = true
+                        },
                         SheetAction("Visual matches on web", R.drawable.ic_search) {
                             (context as? android.app.Activity)?.let { act ->
                                 MyLens.openVisualMatches(act, Uri.parse(current.uri))
@@ -450,6 +458,13 @@ fun PhotoPagerScreen(
                     ))
                 ),
                 onDismiss = { menuOpen = false }
+            )
+        }
+
+        if (selectTextOpen) {
+            SelectTextScreen(
+                imageUri = current.uri,
+                onBack = { selectTextOpen = false }
             )
         }
 

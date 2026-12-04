@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -122,6 +124,13 @@ fun LensScreen(onBack: () -> Unit) {
         return
     }
 
+    // ---- select text ----
+    var selectText by remember { mutableStateOf(false) }
+    if (selectText) {
+        SelectTextScreen(imageUri = item.uri) { selectText = false }
+        return
+    }
+
     // ---- result view ----
     Scaffold(
         topBar = {
@@ -184,7 +193,12 @@ fun LensScreen(onBack: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text("Detected text", style = MaterialTheme.typography.titleSmall)
-                            Text(ocrText, style = MaterialTheme.typography.bodySmall)
+                            // Long-press any word to select: the system selection bar offers
+                            // Copy and Select all, and the handles work as they do in any
+                            // text field. Share sits with the buttons below for the whole text.
+                            SelectionContainer {
+                                Text(ocrText, style = MaterialTheme.typography.bodySmall)
+                            }
                             // Quick actions on the extracted text
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -255,6 +269,39 @@ fun LensScreen(onBack: () -> Unit) {
                                     Spacer(Modifier.width(6.dp))
                                     Text("Search")
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, ocrText)
+                                        putExtra(Intent.EXTRA_SUBJECT, item.displayName)
+                                    }
+                                    try {
+                                        context.startActivity(
+                                            Intent.createChooser(send, "Share text")
+                                        )
+                                    } catch (e: Exception) {
+                                        Toast.makeText(
+                                            context, "No app found to share", Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    Icons.Filled.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share")
+                            }
+                            OutlinedButton(
+                                onClick = { selectText = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Select text")
                             }
                         }
                     }
