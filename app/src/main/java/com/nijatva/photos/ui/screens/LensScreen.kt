@@ -64,7 +64,7 @@ import com.nijatva.photos.ui.vm.LensViewModel
 /**
  * Lens — visual search powered by MyLensKit.
  *  - No server configured: fully on-device analysis (labels, OCR, faces)
- *    with Web search and Visual matches (web) actions.
+ *    with Translate, Share, Select text and Visual matches (web) actions.
  *  - Server URL set in Settings: photos go to the MyLensKit/OpenLens server.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -184,10 +184,6 @@ fun LensScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                if (a.labels.isNotEmpty()) {
-                    LabelFlow(a.labels)
-                }
-
                 val ocrText = a.ocrText
                 if (ocrText != null) {
                     Card(Modifier.fillMaxWidth()) {
@@ -195,7 +191,6 @@ fun LensScreen(onBack: () -> Unit) {
                             Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("Detected text", style = MaterialTheme.typography.titleSmall)
                             // Long-press any word to select: the system selection bar offers
                             // Copy and Select all, and the handles work as they do in any
                             // text field. Share sits with the buttons below for the whole text.
@@ -258,20 +253,6 @@ fun LensScreen(onBack: () -> Unit) {
                                     Spacer(Modifier.width(6.dp))
                                     Text("Translate")
                                 }
-                                OutlinedButton(
-                                    onClick = {
-                                        activity?.let { MyLens.webSearch(it, ocrText.take(300)) }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_search),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Search")
-                                }
                             }
                             OutlinedButton(
                                 onClick = {
@@ -332,20 +313,10 @@ fun LensScreen(onBack: () -> Unit) {
 
                 // ---- MyLensKit actions ----
                 if (activity != null) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { MyLens.openVisualMatches(activity, Uri.parse(item.uri)) },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Visual matches") }
-                        OutlinedButton(
-                            onClick = { MyLens.webSearch(activity, a.topLabel ?: "") },
-                            enabled = !a.topLabel.isNullOrBlank(),
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Web search") }
-                    }
+                    OutlinedButton(
+                        onClick = { MyLens.openVisualMatches(activity, Uri.parse(item.uri)) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Visual matches") }
                 }
             }
 
@@ -353,24 +324,6 @@ fun LensScreen(onBack: () -> Unit) {
                 Text("Analyze another photo")
             }
             Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LabelFlow(labels: List<String>) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("What's in this photo", style = MaterialTheme.typography.titleSmall)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                labels.forEach { label ->
-                    AssistChip(onClick = {}, label = { Text(label) })
-                }
-            }
         }
     }
 }
