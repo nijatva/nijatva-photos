@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -72,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -289,7 +291,16 @@ fun PhotoPagerScreen(
                     model = pageItem.uri,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Long-press the photo to jump straight into Select text, the way
+                        // Google Photos does. Swiping still pages: this only reacts to a
+                        // press that stays put.
+                        .pointerInput(pageItem.id) {
+                            detectTapGestures(
+                                onLongPress = { selectTextOpen = true }
+                            )
+                        }
                 )
             }
         }
