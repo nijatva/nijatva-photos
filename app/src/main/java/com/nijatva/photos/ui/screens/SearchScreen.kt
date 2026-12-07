@@ -65,7 +65,7 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = vm::onQueryChange,
-                placeholder = { Text("Times, places, file names...") },
+                placeholder = { Text("File names, or text inside a photo...") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = onOpenLens) {

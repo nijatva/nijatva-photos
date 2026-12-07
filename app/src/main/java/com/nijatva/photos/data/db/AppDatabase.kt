@@ -72,6 +72,8 @@ data class MediaIndexEntity(
     @PrimaryKey val mediaId: Long,
     val labels: String, // comma-separated, lowercase
     val faceCount: Int,
+    /** Recognised text, lowercased, so the search box can find a photo by what is written in it. */
+    val ocrText: String = "",
     val indexedAt: Long = System.currentTimeMillis()
 )
 
@@ -179,6 +181,10 @@ interface MediaIndexDao {
 
     @Query("SELECT COUNT(*) FROM media_index")
     suspend fun count(): Int
+
+    /** Photos whose recognised text contains [q] (already lowercased by the caller). */
+    @Query("SELECT mediaId FROM media_index WHERE ocrText LIKE '%' || :q || '%'")
+    suspend fun idsWithText(q: String): List<Long>
 }
 
 @Dao
@@ -232,6 +238,12 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+private val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `media_index` ADD COLUMN `ocrText` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Database(
     entities = [
         AlbumEntity::class,
@@ -242,7 +254,7 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
         TrashEntity::class,
         MediaIndexEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -260,7 +272,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "zoho_photos.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

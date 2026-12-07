@@ -23,6 +23,14 @@ class PhotoRepository(
     private val mediaSource: MediaStoreDataSource,
     private val db: AppDatabase
 ) {
+
+    /** Media ids whose recognised text contains [query] (case-insensitive). */
+    suspend fun idsWithText(query: String): List<Long> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        return db.mediaIndexDao().idsWithText(q)
+    }
+
     /** All media, unfiltered (used by the vault). */
     private var allCached: List<MediaItem> = emptyList()
 

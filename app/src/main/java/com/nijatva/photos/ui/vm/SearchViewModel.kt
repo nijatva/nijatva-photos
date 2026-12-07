@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -25,6 +26,10 @@ class SearchViewModel(private val repository: PhotoRepository) : ViewModel() {
 
     private val media = MutableStateFlow<List<MediaItem>>(emptyList())
 
+    /** Media ids whose recognised text contains the current query. */
+    private val textIds = MutableStateFlow<Set<Long>>(emptySet())
+    private var textJob: Job? = null
+
     val query = MutableStateFlow("")
     val filter = MutableStateFlow(SearchFilter.ALL)
     val times = MutableStateFlow<List<TimeGroup>>(emptyList())
@@ -33,7 +38,7 @@ class SearchViewModel(private val repository: PhotoRepository) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     val results: StateFlow<List<MediaItem>> =
-        combine(media, query, filter, favorites) { all, q, f, favs ->
+        combine(media, query, filter, favorites, textIds) { all, q, f, favs, textHits ->
             val base = when (f) {
                 SearchFilter.ALL -> all
                 SearchFilter.FAVORITES -> all.filter { it.id in favs }
@@ -44,8 +49,15 @@ class SearchViewModel(private val repository: PhotoRepository) : ViewModel() {
                 }
             }
             val trimmed = q.trim()
-            if (trimmed.isEmpty()) base
-            else base.filter { it.displayName.contains(trimmed, ignoreCase = true) }
+            if (trimmed.isEmpty()) {
+                base
+            } else {
+                // A photo matches when its file name matches, or when the words written
+                // inside it do - the OCR text indexed on this device.
+                base.filter {
+                    it.displayName.contains(trimmed, ignoreCase = true) || it.id in textHits
+                }
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
@@ -86,6 +98,18 @@ class SearchViewModel(private val repository: PhotoRepository) : ViewModel() {
 
     fun onQueryChange(value: String) {
         query.value = value
+        val trimmed = value.trim()
+        textJob?.cancel()
+        if (trimmed.length < 2) {
+            textIds.value = emptySet()
+            return
+        }
+        textJob = viewModelScope.launch {
+            // Small debounce: typing should not fire a query per keystroke.
+            kotlinx.coroutines.delay(220)
+            textIds.value = runCatching { repository.idsWithText(trimmed).toSet() }
+                .getOrDefault(emptySet())
+        }
     }
 
     fun setFilter(value: SearchFilter) {

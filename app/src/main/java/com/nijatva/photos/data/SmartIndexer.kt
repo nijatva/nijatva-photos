@@ -10,6 +10,8 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.nijatva.photos.data.db.AppDatabase
 import com.nijatva.photos.data.db.MediaIndexEntity
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,7 @@ import kotlin.coroutines.resumeWithException
  * On-device intelligence, fully offline (ML Kit bundled models):
  *  - image labels  -> Smart categories (Food, Plant, Building...)
  *  - face counts   -> People (photos that contain faces)
+ *  - recognised text -> the search box ("find the photo with the bus number")
  *
  * Nothing is uploaded; results stay in the local Room database.
  */
@@ -73,6 +76,7 @@ class SmartIndexer(
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                 .build()
         )
+        val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
         val entities = mutableListOf<MediaIndexEntity>()
         var done = 0
@@ -86,10 +90,17 @@ class SmartIndexer(
                         .filter { it.isNotBlank() }
                         .distinct()
                     val faceCount = faceDetector.process(image).awaitTask().size
+                    // OCR is the slowest of the three, and the most useful for search.
+                    val recognised = runCatching {
+                        textRecognizer.process(image).awaitTask().text
+                    }.getOrDefault("")
+                        .lowercase()
+                        .take(4000)
                     entities += MediaIndexEntity(
                         mediaId = item.id,
                         labels = labels.joinToString(","),
-                        faceCount = faceCount
+                        faceCount = faceCount,
+                        ocrText = recognised
                     )
                 }
             } catch (e: Exception) {
@@ -101,6 +112,7 @@ class SmartIndexer(
 
         runCatching { labeler.close() }
         runCatching { faceDetector.close() }
+        runCatching { textRecognizer.close() }
         db.mediaIndexDao().upsertAll(entities)
         entities.size
     }
