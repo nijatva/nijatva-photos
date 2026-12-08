@@ -375,9 +375,6 @@ fun PhotoPagerScreen(
             ActionSheet(
                 sections = listOf(
                     SheetSection("Nijatva apps", buildList {
-                        add(SheetAction("Open in Nijatva Gallery", R.drawable.ic_folder) {
-                            NijatvaApps.openInGallery(context, current.uri, current.mimeType)
-                        })
                         add(SheetAction("Edit in Nijatva Editor", R.drawable.ic_edit) {
                             // The sibling editor, or a plain message. Opening the in-app
                             // Photalius editor here made this row lie about what it does.

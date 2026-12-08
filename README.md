@@ -2,6 +2,11 @@
 
 A local-first Android gallery — your photos stay on your device unless you explicitly share or back them up.
 
+**This is the gallery of the suite.** Nijatva Gallery (`com.nijatva.gallery`) is deprecated and
+superseded by this app; everything gallery used to do — folders as albums, one grid for photos
+and videos, EXIF stripped on share — lives here, along with day headers, on-device AI, a vault,
+a 30-day trash, an in-app editor, text selection on photos and search by the text inside them.
+
 - **App name / launcher label:** Photos
 - **Product name:** Nijatva Photos
 - **Package:** `com.nijatva.photos`
