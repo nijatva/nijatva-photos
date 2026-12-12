@@ -75,6 +75,15 @@ keyPassword=...
 
 Without both files the build falls back to the standard Android debug key.
 
+## Network
+
+Photos declares `INTERNET`, and this is what it is for: the visual-search feature in MyLens sends
+the image you ask about to the service it uses. Nothing else in the app touches the network — no
+telemetry, no account, no background sync, and no image is uploaded unless you start a search.
+
+The suite's index policy records this as `network: on-demand` rather than `none`, so the
+declaration and the manifest agree.
+
 ## Notes
 
 - The editor assets under `app/src/main/assets/photalius/` come from the Photalius project (MIT, by Hossein Pira) and are bundled so the editor works fully offline.
