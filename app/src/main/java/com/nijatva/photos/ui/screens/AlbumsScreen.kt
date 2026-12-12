@@ -79,6 +79,21 @@ fun AlbumsScreen(
 
     val media by vm.media.collectAsStateWithLifecycle()
     val userAlbums by vm.userAlbums.collectAsStateWithLifecycle()
+
+    // Tell the hub about the albums, so the launcher search can find them by name.
+    // One row per album, never per photo.
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    androidx.compose.runtime.LaunchedEffect(userAlbums) {
+        userAlbums.forEach { ua ->
+            com.nijatva.photos.data.Hub.publishAlbum(
+                resolver = resolver,
+                albumId = ua.album.albumId,
+                name = ua.album.name,
+                photoCount = ua.mediaIds.size,
+                createdAt = ua.album.createdAt,
+            )
+        }
+    }
     val trashCount by vm.trashCount.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
 
