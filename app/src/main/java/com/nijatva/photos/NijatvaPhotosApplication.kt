@@ -6,7 +6,7 @@ import coil.ImageLoader
 import coil.decode.VideoFrameDecoder
 import com.nijatva.photos.data.AppContainer
 
-class ZohoPhotosApplication : Application(), coil.ImageLoaderFactory {
+class NijatvaPhotosApplication : Application(), coil.ImageLoaderFactory {
 
     lateinit var container: AppContainer
         private set
@@ -27,4 +27,4 @@ class ZohoPhotosApplication : Application(), coil.ImageLoaderFactory {
             .build()
 }
 
-fun Context.findApp(): ZohoPhotosApplication = applicationContext as ZohoPhotosApplication
+fun Context.findApp(): NijatvaPhotosApplication = applicationContext as NijatvaPhotosApplication

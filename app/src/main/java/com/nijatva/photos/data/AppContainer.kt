@@ -9,7 +9,7 @@ import com.nijatva.photos.sync.SyncEngine
  * Manual dependency container for the app.
  *
  * Note the sync engine is deliberately built with [NoOpSyncProvider]:
- * no Zoho account is used in this version. When Zoho support is added,
+ * no cloud account is used, in this version or any other. If a destination is ever added,
  * swap the provider after sign-in via [SyncEngine.setProvider].
  */
 class AppContainer(context: Context) {

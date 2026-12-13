@@ -199,7 +199,7 @@ private fun blackScheme(accent: String) = accentFor(accent).let { a ->
 }
 
 @Composable
-fun ZohoPhotosTheme(content: @Composable () -> Unit) {
+fun NijatvaTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { ThemeState.load(context) }
 

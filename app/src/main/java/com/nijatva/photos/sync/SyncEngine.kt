@@ -20,13 +20,13 @@ sealed interface SyncStatus {
 /**
  * Drives backup uploads through whichever [CloudSyncProvider] is active.
  *
- * Design (Zoho-ready, switched off for now):
+ * Design (no destination ships with the app):
  *  - The active provider starts as [NoOpSyncProvider], so every sync attempt
  *    cleanly reports "not configured" and media stays on-device only.
  *  - Uploads are persisted in the Room `upload_queue` table, so anything the
  *    user marks "back up" is remembered across restarts and drains
- *    automatically once a real Zoho account is connected.
- *  - [setProvider] swaps in the real Zoho implementation in a future version
+ *    once a real destination exists.
+ *  - [setProvider] swaps in a real implementation if one is ever written
  *    without touching any screen code.
  */
 class SyncEngine(
@@ -42,7 +42,7 @@ class SyncEngine(
 
     fun pendingCountFlow(): Flow<Int> = queueDao.pendingCount()
 
-    /** Swap the active provider (e.g. to ZohoSyncProvider after sign-in). */
+    /** Swap the active provider. Nothing calls this today: no destination ships. */
     fun setProvider(newProvider: CloudSyncProvider) {
         provider = newProvider
         _status.value = SyncStatus.Idle

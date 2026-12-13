@@ -29,13 +29,13 @@
     </queries>
 
     <application
-        android:name=".ZohoPhotosApplication"
+        android:name=".NijatvaPhotosApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="Photos"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ZohoPhotos">
+        android:theme="@style/Theme.Nijatva">
 
         <activity
             android:name=".MainActivity"

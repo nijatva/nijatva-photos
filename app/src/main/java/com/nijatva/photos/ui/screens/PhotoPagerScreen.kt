@@ -402,14 +402,13 @@ fun PhotoPagerScreen(
                     )),
                     SheetSection("Cloud", listOf(
                         SheetAction("Back up now", R.drawable.ic_cloud_upload) {
-                            // Zoho-ready sync layer: item is queued persistently,
-                            // but nothing uploads until a Zoho account exists.
+                            // No destination is configured, and none ships with the app.
                             scope.launch {
                                 val result = context.findApp().container.syncEngine.enqueue(current.id)
                                 val message = when (result) {
                                     SyncResult.Success -> "Backed up"
                                     SyncResult.NotConfigured ->
-                                        "Zoho account not connected yet \u2014 item saved to the backup queue"
+                                        "No backup destination is set \u2014 the item is queued on this device only"
                                     is SyncResult.Error -> "Backup failed: ${result.message}"
                                 }
                                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()

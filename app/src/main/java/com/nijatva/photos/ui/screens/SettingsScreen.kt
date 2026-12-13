@@ -108,21 +108,16 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-                Button(
-                    onClick = { scope.launch { engine.syncNow() } },
-                    modifier = Modifier.padding(vertical = 8.dp)
-                ) { Text("Sync now") }
-                HorizontalDivider()
-                SettingNavRow(
-                    title = "Connect Zoho account",
-                    subtitle = "Coming soon \u2014 the backup engine is already built in"
-                ) {
-                    Toast.makeText(
-                        context,
-                        "Zoho account integration arrives in a future version",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                // There is no Nijatva cloud and there will not be one. The row above opens
+                // Google Photos, which is the user's own account and not ours. Offering a
+                // "connect Zoho account" button here promised a service the suite does not run.
+                Text(
+                    "Nijatva Photos has no cloud of its own. Nothing is uploaded anywhere, " +
+                        "and the app keeps working with the network switched off.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
 

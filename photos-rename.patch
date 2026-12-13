@@ -1,0 +1,274 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 55d6109..1a7f776 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -29,13 +29,13 @@
+     </queries>
+ 
+     <application
+-        android:name=".ZohoPhotosApplication"
++        android:name=".NijatvaPhotosApplication"
+         android:allowBackup="true"
+         android:icon="@mipmap/ic_launcher"
+         android:roundIcon="@mipmap/ic_launcher_round"
+         android:label="Photos"
+         android:supportsRtl="true"
+-        android:theme="@style/Theme.ZohoPhotos">
++        android:theme="@style/Theme.Nijatva">
+ 
+         <activity
+             android:name=".MainActivity"
+diff --git a/app/src/main/java/com/nijatva/photos/MainActivity.kt b/app/src/main/java/com/nijatva/photos/MainActivity.kt
+index f0c9975..f6abbae 100644
+--- a/app/src/main/java/com/nijatva/photos/MainActivity.kt
++++ b/app/src/main/java/com/nijatva/photos/MainActivity.kt
+@@ -4,8 +4,8 @@ import android.content.Intent
+ import android.os.Bundle
+ import androidx.activity.ComponentActivity
+ import androidx.activity.compose.setContent
+-import com.nijatva.photos.ui.ZohoPhotosRoot
+-import com.nijatva.photos.ui.theme.ZohoPhotosTheme
++import com.nijatva.photos.ui.NijatvaPhotosRoot
++import com.nijatva.photos.ui.theme.NijatvaTheme
+ 
+ class MainActivity : ComponentActivity() {
+ 
+@@ -13,8 +13,8 @@ class MainActivity : ComponentActivity() {
+         super.onCreate(savedInstanceState)
+         val mediaId = mediaIdFrom(intent)
+         setContent {
+-            ZohoPhotosTheme {
+-                ZohoPhotosRoot(initialMediaId = mediaId)
++            NijatvaTheme {
++                NijatvaPhotosRoot(initialMediaId = mediaId)
+             }
+         }
+     }
+diff --git a/app/src/main/java/com/nijatva/photos/ZohoPhotosApplication.kt b/app/src/main/java/com/nijatva/photos/NijatvaPhotosApplication.kt
+similarity index 80%
+rename from app/src/main/java/com/nijatva/photos/ZohoPhotosApplication.kt
+rename to app/src/main/java/com/nijatva/photos/NijatvaPhotosApplication.kt
+index b8b60ee..988f7c8 100644
+--- a/app/src/main/java/com/nijatva/photos/ZohoPhotosApplication.kt
++++ b/app/src/main/java/com/nijatva/photos/NijatvaPhotosApplication.kt
+@@ -6,7 +6,7 @@ import coil.ImageLoader
+ import coil.decode.VideoFrameDecoder
+ import com.nijatva.photos.data.AppContainer
+ 
+-class ZohoPhotosApplication : Application(), coil.ImageLoaderFactory {
++class NijatvaPhotosApplication : Application(), coil.ImageLoaderFactory {
+ 
+     lateinit var container: AppContainer
+         private set
+@@ -27,4 +27,4 @@ class ZohoPhotosApplication : Application(), coil.ImageLoaderFactory {
+             .build()
+ }
+ 
+-fun Context.findApp(): ZohoPhotosApplication = applicationContext as ZohoPhotosApplication
++fun Context.findApp(): NijatvaPhotosApplication = applicationContext as NijatvaPhotosApplication
+diff --git a/app/src/main/java/com/nijatva/photos/data/AppContainer.kt b/app/src/main/java/com/nijatva/photos/data/AppContainer.kt
+index 2aa25a2..8b6194b 100644
+--- a/app/src/main/java/com/nijatva/photos/data/AppContainer.kt
++++ b/app/src/main/java/com/nijatva/photos/data/AppContainer.kt
+@@ -9,7 +9,7 @@ import com.nijatva.photos.sync.SyncEngine
+  * Manual dependency container for the app.
+  *
+  * Note the sync engine is deliberately built with [NoOpSyncProvider]:
+- * no Zoho account is used in this version. When Zoho support is added,
++ * no cloud account is used, in this version or any other. If a destination is ever added,
+  * swap the provider after sign-in via [SyncEngine.setProvider].
+  */
+ class AppContainer(context: Context) {
+diff --git a/app/src/main/java/com/nijatva/photos/data/MediaStoreDataSource.kt b/app/src/main/java/com/nijatva/photos/data/MediaStoreDataSource.kt
+index be94182..8579689 100644
+--- a/app/src/main/java/com/nijatva/photos/data/MediaStoreDataSource.kt
++++ b/app/src/main/java/com/nijatva/photos/data/MediaStoreDataSource.kt
+@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
+ 
+ /**
+  * Reads all photos and videos from the device MediaStore.
+- * Zoho Photos is LOCAL-FIRST: media is never copied, moved or uploaded —
++ * Nijatva Photos is LOCAL-FIRST: media is never copied, moved or uploaded —
+  * it is read in place, exactly like Google Photos does.
+  */
+ class MediaStoreDataSource(private val context: Context) {
+diff --git a/app/src/main/java/com/nijatva/photos/data/db/AppDatabase.kt b/app/src/main/java/com/nijatva/photos/data/db/AppDatabase.kt
+index f0fcc6d..3cbeb83 100644
+--- a/app/src/main/java/com/nijatva/photos/data/db/AppDatabase.kt
++++ b/app/src/main/java/com/nijatva/photos/data/db/AppDatabase.kt
+@@ -42,9 +42,9 @@ data class FavoriteEntity(
+ )
+ 
+ /**
+- * Persistent upload queue for the (future) Zoho cloud backup.
++ * Persistent upload queue. It never drains: the app has no cloud destination.
+  * Items survive restarts, so anything the user marks "back up" will
+- * upload automatically once a Zoho account is connected.
++ * stay queued on the device until a destination exists.
+  */
+ @Entity(tableName = "upload_queue")
+ data class UploadQueueEntity(
+diff --git a/app/src/main/java/com/nijatva/photos/sync/NoOpSyncProvider.kt b/app/src/main/java/com/nijatva/photos/sync/NoOpSyncProvider.kt
+index 1200099..514b0ff 100644
+--- a/app/src/main/java/com/nijatva/photos/sync/NoOpSyncProvider.kt
++++ b/app/src/main/java/com/nijatva/photos/sync/NoOpSyncProvider.kt
+@@ -1,13 +1,13 @@
+ package com.nijatva.photos.sync
+ 
+ /**
+- * The provider active while no Zoho account is connected.
++ * The provider that is always active: this app has no cloud of its own.
+  * Everything stays on the device; sync attempts report [SyncResult.NotConfigured].
+  */
+ class NoOpSyncProvider : CloudSyncProvider {
+ 
+     override val providerId: String = "local-only"
+-    override val label: String = "Local only (Zoho account not connected)"
++    override val label: String = "Local only \u2014 no cloud configured"
+ 
+     override suspend fun isConfigured(): Boolean = false
+ 
+diff --git a/app/src/main/java/com/nijatva/photos/sync/SyncEngine.kt b/app/src/main/java/com/nijatva/photos/sync/SyncEngine.kt
+index b5022c5..ec8c9c0 100644
+--- a/app/src/main/java/com/nijatva/photos/sync/SyncEngine.kt
++++ b/app/src/main/java/com/nijatva/photos/sync/SyncEngine.kt
+@@ -20,13 +20,13 @@ sealed interface SyncStatus {
+ /**
+  * Drives backup uploads through whichever [CloudSyncProvider] is active.
+  *
+- * Design (Zoho-ready, switched off for now):
++ * Design (no destination ships with the app):
+  *  - The active provider starts as [NoOpSyncProvider], so every sync attempt
+  *    cleanly reports "not configured" and media stays on-device only.
+  *  - Uploads are persisted in the Room `upload_queue` table, so anything the
+  *    user marks "back up" is remembered across restarts and drains
+- *    automatically once a real Zoho account is connected.
+- *  - [setProvider] swaps in the real Zoho implementation in a future version
++ *    once a real destination exists.
++ *  - [setProvider] swaps in a real implementation if one is ever written
+  *    without touching any screen code.
+  */
+ class SyncEngine(
+@@ -42,7 +42,7 @@ class SyncEngine(
+ 
+     fun pendingCountFlow(): Flow<Int> = queueDao.pendingCount()
+ 
+-    /** Swap the active provider (e.g. to ZohoSyncProvider after sign-in). */
++    /** Swap the active provider. Nothing calls this today: no destination ships. */
+     fun setProvider(newProvider: CloudSyncProvider) {
+         provider = newProvider
+         _status.value = SyncStatus.Idle
+diff --git a/app/src/main/java/com/nijatva/photos/ui/ZohoPhotosRoot.kt b/app/src/main/java/com/nijatva/photos/ui/NijatvaPhotosRoot.kt
+similarity index 99%
+rename from app/src/main/java/com/nijatva/photos/ui/ZohoPhotosRoot.kt
+rename to app/src/main/java/com/nijatva/photos/ui/NijatvaPhotosRoot.kt
+index 6ba3a9c..8ae583d 100644
+--- a/app/src/main/java/com/nijatva/photos/ui/ZohoPhotosRoot.kt
++++ b/app/src/main/java/com/nijatva/photos/ui/NijatvaPhotosRoot.kt
+@@ -61,7 +61,7 @@ import com.nijatva.photos.ui.screens.VaultScreen
+ import kotlinx.coroutines.launch
+ 
+ @Composable
+-fun ZohoPhotosRoot(initialMediaId: Long? = null) {
++fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
+     val navController = rememberNavController()
+ 
+     // A photo handed over by Nijatva Gallery / Camera opens straight in the viewer.
+diff --git a/app/src/main/java/com/nijatva/photos/ui/screens/PhotoPagerScreen.kt b/app/src/main/java/com/nijatva/photos/ui/screens/PhotoPagerScreen.kt
+index d42be11..4c979f9 100644
+--- a/app/src/main/java/com/nijatva/photos/ui/screens/PhotoPagerScreen.kt
++++ b/app/src/main/java/com/nijatva/photos/ui/screens/PhotoPagerScreen.kt
+@@ -402,14 +402,13 @@ fun PhotoPagerScreen(
+                     )),
+                     SheetSection("Cloud", listOf(
+                         SheetAction("Back up now", R.drawable.ic_cloud_upload) {
+-                            // Zoho-ready sync layer: item is queued persistently,
+-                            // but nothing uploads until a Zoho account exists.
++                            // No destination is configured, and none ships with the app.
+                             scope.launch {
+                                 val result = context.findApp().container.syncEngine.enqueue(current.id)
+                                 val message = when (result) {
+                                     SyncResult.Success -> "Backed up"
+                                     SyncResult.NotConfigured ->
+-                                        "Zoho account not connected yet \u2014 item saved to the backup queue"
++                                        "No backup destination is set \u2014 the item is queued on this device only"
+                                     is SyncResult.Error -> "Backup failed: ${result.message}"
+                                 }
+                                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+diff --git a/app/src/main/java/com/nijatva/photos/ui/screens/SettingsScreen.kt b/app/src/main/java/com/nijatva/photos/ui/screens/SettingsScreen.kt
+index e3809c8..5c482a1 100644
+--- a/app/src/main/java/com/nijatva/photos/ui/screens/SettingsScreen.kt
++++ b/app/src/main/java/com/nijatva/photos/ui/screens/SettingsScreen.kt
+@@ -108,21 +108,16 @@ fun SettingsScreen(
+                     style = MaterialTheme.typography.bodySmall,
+                     modifier = Modifier.padding(top = 4.dp)
+                 )
+-                Button(
+-                    onClick = { scope.launch { engine.syncNow() } },
+-                    modifier = Modifier.padding(vertical = 8.dp)
+-                ) { Text("Sync now") }
+-                HorizontalDivider()
+-                SettingNavRow(
+-                    title = "Connect Zoho account",
+-                    subtitle = "Coming soon \u2014 the backup engine is already built in"
+-                ) {
+-                    Toast.makeText(
+-                        context,
+-                        "Zoho account integration arrives in a future version",
+-                        Toast.LENGTH_SHORT
+-                    ).show()
+-                }
++                // There is no Nijatva cloud and there will not be one. The row above opens
++                // Google Photos, which is the user's own account and not ours. Offering a
++                // "connect Zoho account" button here promised a service the suite does not run.
++                Text(
++                    "Nijatva Photos has no cloud of its own. Nothing is uploaded anywhere, " +
++                        "and the app keeps working with the network switched off.",
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    modifier = Modifier.padding(top = 8.dp),
++                )
+             }
+         }
+ 
+diff --git a/app/src/main/java/com/nijatva/photos/ui/theme/Theme.kt b/app/src/main/java/com/nijatva/photos/ui/theme/Theme.kt
+index b181879..dc53aac 100644
+--- a/app/src/main/java/com/nijatva/photos/ui/theme/Theme.kt
++++ b/app/src/main/java/com/nijatva/photos/ui/theme/Theme.kt
+@@ -199,7 +199,7 @@ private fun blackScheme(accent: String) = accentFor(accent).let { a ->
+ }
+ 
+ @Composable
+-fun ZohoPhotosTheme(content: @Composable () -> Unit) {
++fun NijatvaTheme(content: @Composable () -> Unit) {
+     val context = LocalContext.current
+     LaunchedEffect(Unit) { ThemeState.load(context) }
+ 
+diff --git a/app/src/main/java/com/nijatva/photos/ui/vm/Factories.kt b/app/src/main/java/com/nijatva/photos/ui/vm/Factories.kt
+index e8460ab..3604ba2 100644
+--- a/app/src/main/java/com/nijatva/photos/ui/vm/Factories.kt
++++ b/app/src/main/java/com/nijatva/photos/ui/vm/Factories.kt
+@@ -5,10 +5,10 @@ import androidx.lifecycle.createSavedStateHandle
+ import androidx.lifecycle.viewmodel.CreationExtras
+ import androidx.lifecycle.viewmodel.initializer
+ import androidx.lifecycle.viewmodel.viewModelFactory
+-import com.nijatva.photos.ZohoPhotosApplication
++import com.nijatva.photos.NijatvaPhotosApplication
+ 
+-private fun CreationExtras.app(): ZohoPhotosApplication =
+-    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as ZohoPhotosApplication
++private fun CreationExtras.app(): NijatvaPhotosApplication =
++    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as NijatvaPhotosApplication
+ 
+ val PhotosVMFactory: ViewModelProvider.Factory = viewModelFactory {
+     initializer { PhotosViewModel(app().container.repository) }
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+index 25a2f02..4a162a0 100644
+--- a/app/src/main/res/values/themes.xml
++++ b/app/src/main/res/values/themes.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <style name="Theme.ZohoPhotos" parent="android:Theme.Material.Light.NoActionBar" />
++    <style name="Theme.Nijatva" parent="android:Theme.Material.Light.NoActionBar" />
+ </resources>

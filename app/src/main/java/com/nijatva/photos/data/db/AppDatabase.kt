@@ -42,9 +42,9 @@ data class FavoriteEntity(
 )
 
 /**
- * Persistent upload queue for the (future) Zoho cloud backup.
+ * Persistent upload queue. It never drains: the app has no cloud destination.
  * Items survive restarts, so anything the user marks "back up" will
- * upload automatically once a Zoho account is connected.
+ * stay queued on the device until a destination exists.
  */
 @Entity(tableName = "upload_queue")
 data class UploadQueueEntity(

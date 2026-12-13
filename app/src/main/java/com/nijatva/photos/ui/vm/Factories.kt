@@ -5,10 +5,10 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.nijatva.photos.ZohoPhotosApplication
+import com.nijatva.photos.NijatvaPhotosApplication
 
-private fun CreationExtras.app(): ZohoPhotosApplication =
-    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as ZohoPhotosApplication
+private fun CreationExtras.app(): NijatvaPhotosApplication =
+    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as NijatvaPhotosApplication
 
 val PhotosVMFactory: ViewModelProvider.Factory = viewModelFactory {
     initializer { PhotosViewModel(app().container.repository) }

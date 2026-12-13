@@ -61,7 +61,7 @@ import com.nijatva.photos.ui.screens.VaultScreen
 import kotlinx.coroutines.launch
 
 @Composable
-fun ZohoPhotosRoot(initialMediaId: Long? = null) {
+fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
     val navController = rememberNavController()
 
     // A photo handed over by Nijatva Gallery / Camera opens straight in the viewer.

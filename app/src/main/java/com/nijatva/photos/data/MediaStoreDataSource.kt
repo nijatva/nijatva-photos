@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Reads all photos and videos from the device MediaStore.
- * Zoho Photos is LOCAL-FIRST: media is never copied, moved or uploaded —
+ * Nijatva Photos is LOCAL-FIRST: media is never copied, moved or uploaded —
  * it is read in place, exactly like Google Photos does.
  */
 class MediaStoreDataSource(private val context: Context) {

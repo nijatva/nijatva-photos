@@ -4,8 +4,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.nijatva.photos.ui.ZohoPhotosRoot
-import com.nijatva.photos.ui.theme.ZohoPhotosTheme
+import com.nijatva.photos.ui.NijatvaPhotosRoot
+import com.nijatva.photos.ui.theme.NijatvaTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -13,8 +13,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val mediaId = mediaIdFrom(intent)
         setContent {
-            ZohoPhotosTheme {
-                ZohoPhotosRoot(initialMediaId = mediaId)
+            NijatvaTheme {
+                NijatvaPhotosRoot(initialMediaId = mediaId)
             }
         }
     }
