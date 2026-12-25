@@ -26,11 +26,26 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Assemble debug
+      - name: Unpack the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "KEYSTORE_BASE64 is not set: refusing to publish an unsigned APK" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > nijatva.keystore
+          printf 'storeFile=nijatva.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+
+      - name: Assemble the signed release
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace assembleRelease
 
       - name: Name the APK
         run: |
@@ -40,19 +55,19 @@ jobs:
           else
             VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
           fi
-          cd app/build/outputs/apk/debug
-          mv app-debug.apk "NijatvaPhotos-${VERSION}.apk"
+          cd app/build/outputs/apk/release
+          mv app-release.apk "NijatvaPhotos-${VERSION}.apk"
           ls -lh
 
       - name: Show what was built
         run: |
-          ls -lh app/build/outputs/apk/debug/
-          sha256sum app/build/outputs/apk/debug/*.apk
+          ls -lh app/build/outputs/apk/release/
+          sha256sum app/build/outputs/apk/release/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NijatvaPhotos-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: NijatvaPhotos
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Attach the APK to the release
@@ -64,4 +79,4 @@ jobs:
             gh release create "${GITHUB_REF_NAME}" \
               --title "Nijatva Photos ${GITHUB_REF_NAME#v}" \
               --notes "Built from ${GITHUB_SHA} by the build workflow."
-          gh release upload "${GITHUB_REF_NAME}" app/build/outputs/apk/debug/*.apk --clobber
+          gh release upload "${GITHUB_REF_NAME}" app/build/outputs/apk/release/*.apk --clobber
