@@ -42,6 +42,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -143,7 +144,9 @@ fun TrimScreen(
             .build()
 
         transformer.start(
-            Composition.Builder(listOf(EditedMediaItem.Builder(item).build())).build(),
+            Composition.Builder(
+                EditedMediaItemSequence(listOf(EditedMediaItem.Builder(item).build()))
+            ).build(),
             output.absolutePath
         )
         progress = "Trimming…"

@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nijatva.photos.data.MediaItem
 import com.nijatva.photos.ui.components.formatSize
+import com.nijatva.photos.R
 import com.nijatva.photos.ui.vm.CleanupVMFactory
 import com.nijatva.photos.ui.vm.CleanupViewModel
 

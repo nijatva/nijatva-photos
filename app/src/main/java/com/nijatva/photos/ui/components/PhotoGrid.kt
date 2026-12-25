@@ -76,12 +76,13 @@ fun PhotoGrid(
     // media, favorites and onOpenPhoto positionally keep compiling.
     selected: Set<Long> = emptySet(),
     onToggleSelect: (MediaItem) -> Unit = {},
-    extraContent: (LazyGridScope.() -> Unit)? = null,
     // Fast-scroll bar on the right edge, the way Google Photos has it. Off by default:
     // only the Photos tab asks for it.
     showScrubber: Boolean = false,
     // How many items extraContent adds at the top, so the scrubber lands on the right day.
-    leadingItems: Int = 0
+    leadingItems: Int = 0,
+    // Must stay last: callers pass it as a trailing lambda.
+    extraContent: (LazyGridScope.() -> Unit)? = null
 ) {
     val entries = remember(media) { groupByDay(media) }
     val gridState = rememberLazyGridState()

@@ -106,6 +106,7 @@ import com.nijatva.photos.ui.readExifLocation
 import com.nijatva.photos.ui.sendToGooglePhotos
 import com.nijatva.photos.ui.prepareScrubbedShare
 import com.nijatva.photos.ui.renameMedia
+import com.nijatva.photos.ui.saveVideoFrame
 import com.nijatva.photos.ui.setContactAvatar
 import com.nijatva.photos.ui.setWallpaperFrom
 import com.nijatva.photos.ui.vm.PhotoPagerVMFactory
