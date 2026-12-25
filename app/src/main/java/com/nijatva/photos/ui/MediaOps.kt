@@ -275,7 +275,7 @@ suspend fun readExifLocation(context: Context, item: MediaItem): String? =
  * not own; the user can then approve a one-time write via a system dialog.
  * It is read via reflection so the code builds against any platform jar.
  */
-private fun recoverableSender(e: Exception): IntentSender? {
+internal fun recoverableSender(e: Exception): IntentSender? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     if (e.javaClass.name != "android.os.RecoverableSecurityException") return null
     return try {

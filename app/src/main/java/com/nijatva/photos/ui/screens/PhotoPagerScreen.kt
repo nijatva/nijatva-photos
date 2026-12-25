@@ -123,6 +123,10 @@ import android.content.ClipData
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.nijatva.photos.ui.stripAllExif
+import com.nijatva.photos.ui.readExifEditable
+import com.nijatva.photos.ui.editExif
+import com.nijatva.photos.ui.ExifEditResult
 
 /** Which album-sheet mode the viewer is showing. */
 private enum class AlbumPickerMode(val title: String) {
@@ -176,6 +180,7 @@ fun PhotoPagerScreen(
     var qrResult by remember { mutableStateOf<QrResult?>(null) }
     var rateOpen by remember { mutableStateOf(false) }
     var tagsOpen by remember { mutableStateOf(false) }
+    var exifOpen by remember { mutableStateOf(false) }
     var currentRating by remember { mutableStateOf(0) }
     var currentTags by remember { mutableStateOf<List<String>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -491,6 +496,9 @@ fun PhotoPagerScreen(
                         },
                         SheetAction("Tags", R.drawable.ic_tag) {
                             tagsOpen = true
+                        },
+                        SheetAction("Edit metadata", R.drawable.ic_edit) {
+                            exifOpen = true
                         }
                     )),
                     SheetSection("Conversion & search", listOf(
@@ -666,6 +674,94 @@ fun PhotoPagerScreen(
                 )
             }
         }
+    }
+
+    if (exifOpen) {
+        var description by remember(current.id) { mutableStateOf("") }
+        var artist by remember(current.id) { mutableStateOf("") }
+        var copyright by remember(current.id) { mutableStateOf("") }
+        var hasLocation by remember(current.id) { mutableStateOf(false) }
+        LaunchedEffect(current.id) {
+            val editable = readExifEditable(context, current.uri)
+            description = editable.description
+            artist = editable.artist
+            copyright = editable.copyright
+            hasLocation = editable.hasLocation
+        }
+        AlertDialog(
+            onDismissRequest = { exifOpen = false },
+            title = { Text("Edit metadata") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        singleLine = true,
+                        label = { Text("Description") }
+                    )
+                    OutlinedTextField(
+                        value = artist,
+                        onValueChange = { artist = it },
+                        singleLine = true,
+                        label = { Text("Artist") }
+                    )
+                    OutlinedTextField(
+                        value = copyright,
+                        onValueChange = { copyright = it },
+                        singleLine = true,
+                        label = { Text("Copyright") }
+                    )
+                    if (hasLocation) {
+                        TextButton(onClick = {
+                            exifOpen = false
+                            scope.launch {
+                                val r = editExif(
+                                    context, current.uri, null, null, null, removeGps = true
+                                )
+                                Toast.makeText(
+                                    context,
+                                    if (r is ExifEditResult.Success) "Location removed"
+                                    else "Could not remove the location",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }) { Text("Remove location (GPS)") }
+                    }
+                    TextButton(onClick = {
+                        exifOpen = false
+                        scope.launch {
+                            val r = stripAllExif(context, current.uri)
+                            Toast.makeText(
+                                context,
+                                if (r is ExifEditResult.Success) "Metadata removed"
+                                else "Could not remove the metadata",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }) { Text("Remove all metadata") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    exifOpen = false
+                    scope.launch {
+                        val r = editExif(
+                            context, current.uri, description, artist, copyright,
+                            removeGps = false
+                        )
+                        Toast.makeText(
+                            context,
+                            if (r is ExifEditResult.Success) "Metadata saved"
+                            else "Could not save the metadata",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { exifOpen = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (rateOpen) {
