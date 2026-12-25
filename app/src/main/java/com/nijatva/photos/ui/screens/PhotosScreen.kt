@@ -66,6 +66,19 @@ import com.nijatva.photos.ui.components.MemoryCard
 import com.nijatva.photos.ui.components.PhotoGrid
 import com.nijatva.photos.ui.vm.PhotosVMFactory
 import com.nijatva.photos.ui.vm.PhotosViewModel
+import kotlinx.coroutines.launch
+import com.nijatva.photos.ui.components.formatSize
+import com.nijatva.photos.ui.RenameResult
+import com.nijatva.photos.ui.renameMedia
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.background
 
 @Composable
 fun PhotosScreen(
@@ -134,6 +147,26 @@ fun PhotosScreen(
         }
     }
 
+    val scope = rememberCoroutineScope()
+    var batchRename by remember { mutableStateOf(false) }
+    var comparePair by remember { mutableStateOf<Pair<MediaItem, MediaItem>?>(null) }
+
+    fun renameSelected(base: String) {
+        val items = selectedItems
+        if (items.isEmpty() || base.isBlank()) return
+        scope.launch {
+            var done = 0
+            items.forEachIndexed { index, item ->
+                val ext = item.displayName.substringAfterLast('.', "")
+                val name = if (ext.isNotEmpty()) "${base}_${index + 1}.$ext" else "${base}_${index + 1}"
+                if (renameMedia(context, item, name) is RenameResult.Success) done++
+            }
+            Toast.makeText(context, "Renamed $done of ${items.size}", Toast.LENGTH_SHORT).show()
+            selected = emptySet()
+            vm.refresh()
+        }
+    }
+
     fun shareSelected() {
         val uris = ArrayList(selectedItems.map { Uri.parse(it.uri) })
         if (uris.isEmpty()) return
@@ -175,7 +208,12 @@ fun PhotosScreen(
                 onClose = { selected = emptySet() },
                 onShare = { shareSelected() },
                 onFavourite = { favouriteSelected() },
-                onDelete = { deleteSelected() }
+                onDelete = { deleteSelected() },
+                onRename = { batchRename = true },
+                onCompare = {
+                    val two = selectedItems.take(2)
+                    if (two.size == 2) comparePair = two[0] to two[1]
+                }
             )
         } else {
         Row(
@@ -269,6 +307,94 @@ fun PhotosScreen(
             }
         }
     }
+
+    if (batchRename) {
+        var base by remember { mutableStateOf("photo") }
+        AlertDialog(
+            onDismissRequest = { batchRename = false },
+            title = { Text("Rename ${selected.size} items") },
+            text = {
+                OutlinedTextField(
+                    value = base,
+                    onValueChange = { base = it },
+                    singleLine = true,
+                    label = { Text("Base name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    batchRename = false
+                    renameSelected(base.trim())
+                }) { Text("Rename") }
+            },
+            dismissButton = {
+                TextButton(onClick = { batchRename = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    comparePair?.let { pair ->
+        Dialog(
+            onDismissRequest = { comparePair = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(12.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Compare",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { comparePair = null }) { Text("Close") }
+                }
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ComparePane(pair.first, Modifier.weight(1f))
+                    ComparePane(pair.second, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComparePane(item: MediaItem, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AsyncImage(
+            model = item.uri,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+        )
+        Text(
+            item.displayName,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1
+        )
+        Text(
+            listOfNotNull(
+                if (item.width > 0) "${item.width}\u00D7${item.height}" else null,
+                formatSize(item.sizeBytes)
+            ).joinToString(" \u00B7 "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable
@@ -299,7 +425,9 @@ private fun SelectionBar(
     onClose: () -> Unit,
     onShare: () -> Unit,
     onFavourite: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRename: () -> Unit,
+    onCompare: () -> Unit
 ) {
     Row(
         Modifier
@@ -320,6 +448,14 @@ private fun SelectionBar(
         }
         IconButton(onClick = onFavourite) {
             Icon(Icons.Filled.Favorite, contentDescription = "Add to favourites")
+        }
+        IconButton(onClick = onRename) {
+            Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename")
+        }
+        if (count == 2) {
+            IconButton(onClick = onCompare) {
+                Icon(painterResource(R.drawable.ic_compare), contentDescription = "Compare")
+            }
         }
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = "Delete")

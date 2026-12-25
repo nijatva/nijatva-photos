@@ -17,9 +17,11 @@ a 30-day trash, an in-app editor, text selection on photos and search by the tex
 Every push builds a debug APK; every `v*` tag attaches it to a release.
 
 - **Releases:** https://github.com/nijatva/nijatva-photos/releases/latest
+- **APK name:** `NijatvaPhotos-<version>.apk` (for example `NijatvaPhotos-1.2.0.apk`)
 - **Package:** `com.nijatva.photos` — installs separately from any earlier `com.vasudev.photos` build
 - **Built by CI:** `.github/workflows/build.yml`, so the APK matches the commit it came from
 - **ABI:** universal (arm64-v8a, armeabi-v7a, x86, x86_64)
+- **Signing:** debug key — uninstall an earlier build before installing this one
 
 ## Features
 
