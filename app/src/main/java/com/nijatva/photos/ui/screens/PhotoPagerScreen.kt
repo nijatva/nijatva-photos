@@ -192,13 +192,6 @@ fun PhotoPagerScreen(
 
     val pagerState = rememberPagerState(initialPage = vm.initialIndex, pageCount = { media.size })
 
-    // Tags and star rating of the photo on screen.
-    LaunchedEffect(current.id) {
-        val repo = context.findApp().container.repository
-        currentRating = runCatching { repo.ratingOf(current.id) }.getOrDefault(0)
-        currentTags = runCatching { repo.tagsFor(current.id) }.getOrDefault(emptyList())
-    }
-
     // Slideshow: advance every 3 seconds until the user taps to stop.
     LaunchedEffect(slideshow) {
         while (slideshow && media.size > 1) {
@@ -211,6 +204,13 @@ fun PhotoPagerScreen(
 
     // Remember what was viewed (Explore -> Recently viewed).
     LaunchedEffect(current.id) { Prefs.addRecentlyViewed(context, current.id) }
+
+    // Tags and star rating of the photo on screen.
+    LaunchedEffect(current.id) {
+        val repo = context.findApp().container.repository
+        currentRating = runCatching { repo.ratingOf(current.id) }.getOrDefault(0)
+        currentTags = runCatching { repo.tagsFor(current.id) }.getOrDefault(emptyList())
+    }
 
     // ---- actions (need `current`, so they live here) ----
 
