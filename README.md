@@ -77,12 +77,21 @@ Without both files the build falls back to the standard Android debug key.
 
 ## Network
 
-Photos declares `INTERNET`, and this is what it is for: the visual-search feature in MyLens sends
-the image you ask about to the service it uses. Nothing else in the app touches the network — no
-telemetry, no account, no background sync, and no image is uploaded unless you start a search.
+Photos declares `INTERNET`, and this is what it is for: the Google Lens hand-off (the image goes to
+the Lens app, the Google app or lens.google.com, whichever the user picks) and the optional
+"Back up to Google Photos" row. Nothing else in the app touches the network — no telemetry, no
+account, no background sync, and no image is uploaded unless you start one of those actions.
 
 The suite's index policy records this as `network: on-demand` rather than `none`, so the
 declaration and the manifest agree.
+
+### Play Services classes
+
+ML Kit (image labelling, face detection, text recognition, barcode scanning) is bundled, but its
+libraries carry Play Services and Firebase support classes (the Task API and firebase-components).
+The app never calls Play Services itself and works on a device where it is not installed. The suite
+policy therefore lists this app as `gms: allowed` in `nijatva-suite/tools/index-policy.json`, and
+the QA run passes `--gms allowed`; ads, analytics and crash SDKs stay banned.
 
 ## Notes
 
