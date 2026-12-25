@@ -2,6 +2,11 @@
 
 A local-first Android gallery — your photos stay on your device unless you explicitly share or back them up.
 
+**This is the gallery of the suite.** Nijatva Gallery (`com.nijatva.gallery`) is deprecated and
+superseded by this app; everything gallery used to do — folders as albums, one grid for photos
+and videos, EXIF stripped on share — lives here, along with day headers, on-device AI, a vault,
+a 30-day trash, an in-app editor, text selection on photos and search by the text inside them.
+
 - **App name / launcher label:** Photos
 - **Product name:** Nijatva Photos
 - **Package:** `com.nijatva.photos`
@@ -70,6 +75,25 @@ keyPassword=...
 
 Without both files the build falls back to the standard Android debug key.
 
+## Network
+
+Photos declares `INTERNET`, and this is what it is for: the visual-search feature in MyLens sends
+the image you ask about to the service it uses. Nothing else in the app touches the network — no
+telemetry, no account, no background sync, and no image is uploaded unless you start a search.
+
+The suite's index policy records this as `network: on-demand` rather than `none`, so the
+declaration and the manifest agree.
+
 ## Notes
 
 - The editor assets under `app/src/main/assets/photalius/` come from the Photalius project (MIT, by Hossein Pira) and are bundled so the editor works fully offline.
+
+## Licence
+
+Nijatva is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version.
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+[LICENSE](LICENSE) file for the full text.

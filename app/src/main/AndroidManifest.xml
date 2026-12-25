@@ -11,9 +11,6 @@
     <!-- Needed only once Zoho cloud sync is switched on in a future version -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Viewer actions: wallpaper, contact avatar, PDF export on Android 8-9 -->
-    <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -63,13 +60,13 @@
     </queries>
 
     <application
-        android:name=".ZohoPhotosApplication"
+        android:name=".NijatvaPhotosApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="Photos"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ZohoPhotos">
+        android:theme="@style/Theme.Nijatva">
 
         <activity
             android:name=".MainActivity"

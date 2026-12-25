@@ -375,9 +375,6 @@ fun PhotoPagerScreen(
             ActionSheet(
                 sections = listOf(
                     SheetSection("Nijatva apps", buildList {
-                        add(SheetAction("Open in Nijatva Gallery", R.drawable.ic_folder) {
-                            NijatvaApps.openInGallery(context, current.uri, current.mimeType)
-                        })
                         add(SheetAction("Edit in Nijatva Editor", R.drawable.ic_edit) {
                             // The sibling editor, or a plain message. Opening the in-app
                             // Photalius editor here made this row lie about what it does.
@@ -410,14 +407,13 @@ fun PhotoPagerScreen(
                     }),
                     SheetSection("Cloud", listOf(
                         SheetAction("Back up now", R.drawable.ic_cloud_upload) {
-                            // Zoho-ready sync layer: item is queued persistently,
-                            // but nothing uploads until a Zoho account exists.
+                            // No destination is configured, and none ships with the app.
                             scope.launch {
                                 val result = context.findApp().container.syncEngine.enqueue(current.id)
                                 val message = when (result) {
                                     SyncResult.Success -> "Backed up"
                                     SyncResult.NotConfigured ->
-                                        "Zoho account not connected yet \u2014 item saved to the backup queue"
+                                        "No backup destination is set \u2014 the item is queued on this device only"
                                     is SyncResult.Error -> "Backup failed: ${result.message}"
                                 }
                                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
