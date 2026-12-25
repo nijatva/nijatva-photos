@@ -44,7 +44,6 @@ import com.nijatva.photos.ui.vm.TimeGroup
 @Composable
 fun SearchScreen(
     onOpenPhoto: (MediaItem) -> Unit,
-    onOpenLens: () -> Unit = {}
 ) {
     val vm: SearchViewModel = viewModel(factory = SearchVMFactory)
 
@@ -66,16 +65,7 @@ fun SearchScreen(
                 value = query,
                 onValueChange = vm::onQueryChange,
                 placeholder = { Text("File names, or text inside a photo...") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = onOpenLens) {
-                        Icon(
-                            painterResource(R.drawable.ic_lens),
-                            contentDescription = "Lens",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },,
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier.weight(1f)

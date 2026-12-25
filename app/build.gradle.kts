@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("in.nijatva.guard")
 }
 
 // ---- Signing (never committed) ----
@@ -34,8 +35,8 @@ android {
         applicationId = "com.nijatva.photos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -102,6 +103,12 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.7")
     implementation("com.google.mlkit:face-detection:16.1.6")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+
+    // Video trim: Transformer clips and re-encodes, ExoPlayer + PlayerView for the preview.
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
 
     // Local database (albums, favorites, upload queue for future Zoho sync)
     implementation("androidx.room:room-runtime:2.6.1")

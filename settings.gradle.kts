@@ -8,6 +8,16 @@ pluginManagement {
             }
         }
         mavenCentral()
+        // nijatva-guard: the build fails if Google Play Services, Firebase, Play Core or an
+        // ad/analytics SDK is on any classpath. Same wiring as nijatva-gallery.
+        maven {
+            name = "NijatvaGuard"
+            url = uri("https://maven.pkg.github.com/nijatva/nijatva-guard")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR") ?: ""
+                password = System.getenv("GITHUB_TOKEN") ?: ""
+            }
+        }
         gradlePluginPortal()
     }
 }

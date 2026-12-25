@@ -51,12 +51,3 @@ val SmartVMFactory: ViewModelProvider.Factory = viewModelFactory {
     }
 }
 
-val LensVMFactory: ViewModelProvider.Factory = viewModelFactory {
-    initializer {
-        LensViewModel(
-            createSavedStateHandle(),
-            app().container.repository,
-            app()
-        )
-    }
-}

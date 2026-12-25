@@ -12,15 +12,18 @@ import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -44,8 +47,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -55,16 +61,15 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
-/** One recognised line and where it sits on the bitmap. */
-private data class OcrLine(val text: String, val box: Rect)
+/** One recognised word and where it sits on the bitmap. */
+private data class OcrWord(val text: String, val box: Rect)
 
 /**
- * Select text — the Google-Photos-style flow: the photo stays on screen, the recognised text
- * is highlighted *on the image*, and the pill at the bottom copies, selects all or shares.
+ * Select text — the Google-Photos-style flow: the photo stays on screen, the recognised words
+ * are highlighted *on the image*, and the pill at the bottom copies, selects all or shares.
  *
- * <p>Long-press a line to start, then drag up or down to extend the selection across lines.
- * Selection is line-level: ML Kit gives a box per line, and a line is a comfortable target for
- * a finger even on a dense poster.
+ * <p>Word level, not line level: long-press a word to start, drag to extend across words, then
+ * drag either round handle to fine-tune the start or the end of the selection.
  */
 @Composable
 fun SelectTextScreen(
@@ -74,7 +79,7 @@ fun SelectTextScreen(
     val context = LocalContext.current
 
     var bitmap by remember(imageUri) { mutableStateOf<Bitmap?>(null) }
-    var lines by remember(imageUri) { mutableStateOf<List<OcrLine>>(emptyList()) }
+    var words by remember(imageUri) { mutableStateOf<List<OcrWord>>(emptyList()) }
     var scanning by remember(imageUri) { mutableStateOf(true) }
     var anchor by remember(imageUri) { mutableStateOf<Int?>(null) }
     var cursor by remember(imageUri) { mutableStateOf<Int?>(null) }
@@ -83,18 +88,26 @@ fun SelectTextScreen(
         scanning = true
         val loaded = withContext(Dispatchers.IO) { loadBitmap(context, Uri.parse(imageUri)) }
         bitmap = loaded
-        lines = if (loaded == null) emptyList() else recognise(loaded)
+        words = if (loaded == null) emptyList() else recogniseWords(loaded)
         scanning = false
     }
 
-    val selectedIndices: List<Int> = run {
-        val a = anchor ?: return@run emptyList()
+    val firstIndex = run {
+        val a = anchor ?: return@run -1
         val b = cursor ?: a
-        if (a <= b) (a..b).toList() else (b..a).toList()
+        minOf(a, b)
     }
-    val selectedText = selectedIndices.mapNotNull { lines.getOrNull(it)?.text }
-        .joinToString("\n")
-        .ifBlank { lines.joinToString("\n") { it.text } }
+    val lastIndex = run {
+        val a = anchor ?: return@run -1
+        val b = cursor ?: a
+        maxOf(a, b)
+    }
+    val selectedText = if (firstIndex >= 0) {
+        words.subList(firstIndex.coerceAtLeast(0), (lastIndex + 1).coerceAtMost(words.size))
+            .joinToString(" ") { it.text }
+    } else {
+        words.joinToString(" ") { it.text }
+    }
 
     fun copyOut() {
         if (selectedText.isEmpty()) return
@@ -123,14 +136,15 @@ fun SelectTextScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
             val bmp = bitmap
+            val density = LocalDensity.current.density
+
             if (bmp != null) {
-                // Fit-centre: the same maths the Image composable uses, so the boxes line up.
+                // Fit-centre maths, in dp; multiplied by density when drawn or hit-tested.
                 val scale = minOf(maxWidth.value / bmp.width, maxHeight.value / bmp.height)
                 val drawW = bmp.width * scale
                 val drawH = bmp.height * scale
                 val dx = (maxWidth.value - drawW) / 2f
                 val dy = (maxHeight.value - drawH) / 2f
-                val density = androidx.compose.ui.platform.LocalDensity.current.density
 
                 fun toScreen(box: Rect): androidx.compose.ui.geometry.Rect {
                     val left = (dx + box.left * scale) * density
@@ -140,16 +154,14 @@ fun SelectTextScreen(
                     return androidx.compose.ui.geometry.Rect(left, top, right, bottom)
                 }
 
-                fun lineAt(point: Offset): Int? {
-                    lines.forEachIndexed { index, line ->
-                        if (toScreen(line.box).contains(point)) return index
+                fun wordAt(point: Offset): Int? {
+                    words.forEachIndexed { index, word ->
+                        if (toScreen(word.box).contains(point)) return index
                     }
-                    // Nothing directly under the finger: take the nearest line vertically, so a
-                    // drag between two lines still moves the selection.
                     var best: Int? = null
                     var bestDistance = Float.MAX_VALUE
-                    lines.forEachIndexed { index, line ->
-                        val r = toScreen(line.box)
+                    words.forEachIndexed { index, word ->
+                        val r = toScreen(word.box)
                         val d = when {
                             point.y < r.top -> r.top - point.y
                             point.y > r.bottom -> point.y - r.bottom
@@ -160,43 +172,81 @@ fun SelectTextScreen(
                             best = index
                         }
                     }
-                    return if (bestDistance < 80f) best else null
+                    return if (bestDistance < 90f) best else null
                 }
 
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    contentScale = ContentScale.Fit
                 )
 
-                Canvas(
+                // Highlights, drawn under the touch layer.
+                Canvas(Modifier.fillMaxSize()) {
+                    if (firstIndex >= 0) {
+                        for (i in firstIndex..lastIndex) {
+                            val word = words.getOrNull(i) ?: continue
+                            val r = toScreen(word.box)
+                            drawRect(
+                                color = Color(0x662B9FF4),
+                                topLeft = Offset(r.left, r.top),
+                                size = Size(r.width, r.height)
+                            )
+                        }
+                    }
+                }
+
+                // Selection gestures: long-press a word, then drag to extend.
+                Box(
                     Modifier
                         .fillMaxSize()
-                        .pointerInput(lines) {
+                        .pointerInput(words) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { offset ->
-                                    val hit = lineAt(offset)
+                                    val hit = wordAt(offset)
                                     anchor = hit
                                     cursor = hit
                                 },
                                 onDrag = { change, _ ->
                                     if (anchor != null) {
-                                        lineAt(change.position)?.let { cursor = it }
+                                        wordAt(change.position)?.let { cursor = it }
                                     }
                                 },
                                 onDragEnd = {},
                                 onDragCancel = {}
                             )
                         }
-                ) {
-                    selectedIndices.forEach { index ->
-                        val line = lines.getOrNull(index) ?: return@forEach
-                        val r = toScreen(line.box)
-                        drawRect(
-                            color = Color(0x662B9FF4),
-                            topLeft = Offset(r.left, r.top),
-                            size = Size(r.width, r.height)
+                )
+
+                // Draggable handles, drawn on top so they win the touch.
+                if (firstIndex >= 0) {
+                    val startWord = words.getOrNull(firstIndex)
+                    val endWord = words.getOrNull(lastIndex)
+                    if (startWord != null) {
+                        val r = toScreen(startWord.box)
+                        SelectionHandle(
+                            x = r.left,
+                            y = r.bottom,
+                            onDrag = { point ->
+                                wordAt(point)?.let { hit ->
+                                    anchor = hit.coerceAtMost(lastIndex)
+                                    cursor = lastIndex
+                                }
+                            }
+                        )
+                    }
+                    if (endWord != null) {
+                        val r = toScreen(endWord.box)
+                        SelectionHandle(
+                            x = r.right,
+                            y = r.bottom,
+                            onDrag = { point ->
+                                wordAt(point)?.let { hit ->
+                                    anchor = firstIndex
+                                    cursor = hit.coerceAtLeast(firstIndex)
+                                }
+                            }
                         )
                     }
                 }
@@ -223,13 +273,12 @@ fun SelectTextScreen(
             }
         }
 
-        if (!scanning && lines.isEmpty()) {
-            Column(
-                Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("No text found in this photo", color = Color.White)
-            }
+        if (!scanning && words.isEmpty()) {
+            Text(
+                "No text found in this photo",
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
 
         Row(
@@ -242,27 +291,50 @@ fun SelectTextScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { copyOut() }, enabled = lines.isNotEmpty()) {
-                Text("Copy", color = if (lines.isEmpty()) Color.White.copy(alpha = 0.4f) else Color.White)
+            TextButton(onClick = { copyOut() }, enabled = words.isNotEmpty()) {
+                Text("Copy", color = if (words.isEmpty()) Color.White.copy(alpha = 0.4f) else Color.White)
             }
             Text("|", color = Color.White.copy(alpha = 0.3f))
             TextButton(
                 onClick = {
-                    if (lines.isNotEmpty()) {
+                    if (words.isNotEmpty()) {
                         anchor = 0
-                        cursor = lines.lastIndex
+                        cursor = words.lastIndex
                     }
                 },
-                enabled = lines.isNotEmpty()
+                enabled = words.isNotEmpty()
             ) {
-                Text("Select all", color = if (lines.isEmpty()) Color.White.copy(alpha = 0.4f) else Color.White)
+                Text("Select all", color = if (words.isEmpty()) Color.White.copy(alpha = 0.4f) else Color.White)
             }
             Text("|", color = Color.White.copy(alpha = 0.3f))
-            TextButton(onClick = { shareOut() }, enabled = lines.isNotEmpty()) {
-                Text("Share", color = if (lines.isEmpty()) Color.White.copy(alpha = 0.4f) else Color.White)
+            TextButton(onClick = { shareOut() }, enabled = words.isNotEmpty()) {
+                Text("Share", color = if (words.isEmpty()) Color.White.copy(alpha = 0.4f) else Color.White)
             }
         }
     }
+}
+
+/** A round drag handle sitting at one end of the selection. */
+@Composable
+private fun SelectionHandle(
+    x: Float,
+    y: Float,
+    onDrag: (Offset) -> Unit
+) {
+    val density = LocalDensity.current.density
+    Box(
+        Modifier
+            .offset { IntOffset((x - 11 * density).toInt(), (y - 11 * density).toInt()) }
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF2B9FF4))
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { onDrag(it) },
+                    onDrag = { change, _ -> onDrag(change.position) }
+                )
+            }
+    )
 }
 
 /* ---------------- helpers ---------------- */
@@ -278,16 +350,17 @@ private fun loadBitmap(context: Context, uri: Uri): Bitmap? = try {
     null
 }
 
-private suspend fun recognise(bitmap: Bitmap): List<OcrLine> =
+private suspend fun recogniseWords(bitmap: Bitmap): List<OcrWord> =
     suspendCancellableCoroutine { continuation ->
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { text ->
                 val found = text.textBlocks
                     .flatMap { block -> block.lines }
-                    .mapNotNull { line ->
-                        val box = line.boundingBox ?: return@mapNotNull null
-                        OcrLine(line.text, box)
+                    .flatMap { line -> line.elements }
+                    .mapNotNull { element ->
+                        val box = element.boundingBox ?: return@mapNotNull null
+                        OcrWord(element.text, box)
                     }
                 recognizer.close()
                 continuation.resume(found)

@@ -52,7 +52,8 @@ fun SettingsScreen(
     onOpenVault: () -> Unit = {},
     onOpenCleanup: () -> Unit = {},
     onOpenAppearance: () -> Unit = {},
-    onOpenDeveloper: () -> Unit = {}
+    onOpenDeveloper: () -> Unit = {},
+    onOpenDefaultApps: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val engine = context.findApp().container.syncEngine
@@ -108,16 +109,21 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-                // There is no Nijatva cloud and there will not be one. The row above opens
-                // Google Photos, which is the user's own account and not ours. Offering a
-                // "connect Zoho account" button here promised a service the suite does not run.
-                Text(
-                    "Nijatva Photos has no cloud of its own. Nothing is uploaded anywhere, " +
-                        "and the app keeps working with the network switched off.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                Button(
+                    onClick = { scope.launch { engine.syncNow() } },
+                    modifier = Modifier.padding(vertical = 8.dp)
+                ) { Text("Sync now") }
+                HorizontalDivider()
+                SettingNavRow(
+                    title = "Connect Zoho account",
+                    subtitle = "Coming soon \u2014 the backup engine is already built in"
+                ) {
+                    Toast.makeText(
+                        context,
+                        "Zoho account integration arrives in a future version",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
 
@@ -250,6 +256,17 @@ fun SettingsScreen(
             }
         }
 
+        /* ---- Default apps ---- */
+        SectionLabel("Default apps")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                SettingNavRow(
+                    title = "Default apps",
+                    subtitle = "Music, video, camera, recorder, editor, documents"
+                ) { onOpenDefaultApps() }
+            }
+        }
+
         /* ---- Appearance ---- */
         SectionLabel("Appearance")
         Card(Modifier.fillMaxWidth()) {
@@ -288,9 +305,15 @@ fun SettingsScreen(
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                val appVersion = remember {
+                    runCatching {
+                        context.packageManager
+                            .getPackageInfo(context.packageName, 0).versionName
+                    }.getOrNull().orEmpty()
+                }
                 SettingNavRow(
                     title = "About Nijatva Photos",
-                    subtitle = "Nijatva Photos 2.2.0 \u00B7 local-first gallery"
+                    subtitle = "Nijatva Photos $appVersion \u00B7 local-first gallery"
                 ) {
                     // The shared Nijatva signature card (same in every app).
                     context.startActivity(com.nijatva.signature.Signature.developer(context))

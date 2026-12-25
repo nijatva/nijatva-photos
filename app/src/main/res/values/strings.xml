@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default apps -->
+    <string name="default_apps_title">Default apps</string>
+    <string name="default_apps_intro">Choose which app opens each kind of file. Nothing leaves the device; these are only package names kept in this app\'s own preferences.</string>
+    <string name="default_apps_section_media">Media</string>
+    <string name="default_apps_section_capture">Capture</string>
+    <string name="default_apps_section_create">Create and view</string>
+    <string name="default_apps_section_cloud">Backup</string>
+
+    <string name="role_music_player">Music player</string>
+    <string name="role_video_player">Video player</string>
+    <string name="role_camera">Camera</string>
+    <string name="role_recorder">Voice recorder</string>
+    <string name="role_photo_editor">Photo editor</string>
+    <string name="role_document_viewer">PDF and document viewer</string>
+    <string name="role_backup">Cloud backup destination</string>
+
+    <string name="role_ask_every_time">Ask every time</string>
+    <string name="role_offline_only">None (offline only)</string>
+
+    <string name="default_apps_pick">Choose an app</string>
+    <string name="default_apps_none_found">No app on this device can do this</string>
+    <string name="default_apps_clear">Ask every time</string>
+    <string name="default_apps_back">Back</string>
+    <string name="default_apps_row_subtitle">Music, video, camera, recorder, editor, documents</string>
+</resources>

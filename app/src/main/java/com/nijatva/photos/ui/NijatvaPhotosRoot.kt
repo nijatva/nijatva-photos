@@ -46,11 +46,12 @@ import androidx.navigation.compose.rememberNavController
 import com.nijatva.photos.findApp
 import com.nijatva.photos.ui.screens.AlbumDetailScreen
 import com.nijatva.photos.ui.screens.AlbumsScreen
+import com.nijatva.photos.ui.screens.DefaultAppsScreen
+import com.nijatva.photos.ui.screens.ExploreScreen
 import com.nijatva.photos.ui.screens.AppearanceScreen
 import com.nijatva.photos.ui.screens.CleanupScreen
 import com.nijatva.photos.ui.screens.DeveloperScreen
 import com.nijatva.photos.ui.screens.EditorScreen
-import com.nijatva.photos.ui.screens.LensScreen
 import com.nijatva.photos.ui.screens.PhotoPagerScreen
 import com.nijatva.photos.ui.screens.PhotosScreen
 import com.nijatva.photos.ui.screens.SearchScreen
@@ -70,7 +71,8 @@ fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = currentRoute == "photos" || currentRoute == "albums"
+    val showBottomBar = currentRoute == "photos" || currentRoute == "albums" ||
+        currentRoute == "explore"
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -84,6 +86,7 @@ fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
                     currentRoute = currentRoute,
                     onPhotos = { navController.navigateTab("photos") },
                     onAlbums = { navController.navigateTab("albums") },
+                    onExplore = { navController.navigateTab("explore") },
                     onSettings = { navController.navigate("settings") },
                     onAdd = { showNewAlbum = true }
                 )
@@ -134,9 +137,6 @@ fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
                     onOpenBucket = {
                         navController.navigate("bucket/${toUriPath(it)}")
                     },
-                    onOpenLens = {
-                        navController.navigate("lens?mediaId=${it}")
-                    },
                     onOpenEditor = { uri ->
                         navController.navigate("editor?uri=" + android.net.Uri.encode(uri))
                     }
@@ -158,27 +158,25 @@ fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
             }
             composable("search") {
                 SearchScreen(
-                    onOpenPhoto = { navController.navigate("photo/${it.id}") },
-                    onOpenLens = { navController.navigate("lens") }
+                    onOpenPhoto = { navController.navigate("photo/${it.id}") }
                 )
             }
-            composable(
-                "lens?mediaId={mediaId}",
-                arguments = listOf(
-                    androidx.navigation.navArgument("mediaId") {
-                        type = androidx.navigation.NavType.StringType
-                        defaultValue = "-1"
-                    }
+            composable("explore") {
+                ExploreScreen(
+                    onOpenPhoto = { navController.navigate("photo/${it.id}") },
+                    onOpenSearch = { navController.navigate("search") }
                 )
-            ) {
-                LensScreen(onBack = { navController.popBackStack() })
+            }
+            composable("defaultapps") {
+                DefaultAppsScreen(onBack = { navController.popBackStack() })
             }
             composable("settings") {
                 SettingsScreen(
                     onOpenVault = { navController.navigate("vault") },
                     onOpenCleanup = { navController.navigate("cleanup") },
                     onOpenAppearance = { navController.navigate("appearance") },
-                    onOpenDeveloper = { navController.navigate("developer") }
+                    onOpenDeveloper = { navController.navigate("developer") },
+                    onOpenDefaultApps = { navController.navigate("defaultapps") }
                 )
             }
             composable("appearance") {
@@ -267,6 +265,7 @@ private fun GalleryBottomBar(
     currentRoute: String?,
     onPhotos: () -> Unit,
     onAlbums: () -> Unit,
+    onExplore: () -> Unit,
     onSettings: () -> Unit,
     onAdd: () -> Unit
 ) {
@@ -282,7 +281,7 @@ private fun GalleryBottomBar(
 
         Row(
             Modifier
-                .width(220.dp)
+                .width(300.dp)
                 .height(44.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -297,6 +296,12 @@ private fun GalleryBottomBar(
                 label = "Albums",
                 active = currentRoute == "albums",
                 onClick = onAlbums,
+                modifier = Modifier.weight(1f)
+            )
+            PillOption(
+                label = "Explore",
+                active = currentRoute == "explore",
+                onClick = onExplore,
                 modifier = Modifier.weight(1f)
             )
         }

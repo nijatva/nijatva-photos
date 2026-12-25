@@ -86,7 +86,7 @@ import java.io.File
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.mylens.kit.MyLens
+import com.nijatva.photos.ui.GoogleLens
 import com.nijatva.photos.data.MediaItem
 import com.nijatva.photos.data.Prefs
 import com.nijatva.photos.data.UserAlbum
@@ -125,7 +125,6 @@ fun PhotoPagerScreen(
     onBack: () -> Unit,
     onOpenAlbum: (Long) -> Unit = {},
     onOpenBucket: (String) -> Unit = {},
-    onOpenLens: (Long) -> Unit = {},
     onOpenEditor: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -160,6 +159,7 @@ fun PhotoPagerScreen(
     var pendingRename by remember { mutableStateOf<String?>(null) }
     // Whether the on-image Select text mode is open for the current photo.
     var selectTextOpen by remember { mutableStateOf(false) }
+    var trimOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     if (media.isEmpty()) {
@@ -375,6 +375,9 @@ fun PhotoPagerScreen(
             ActionSheet(
                 sections = listOf(
                     SheetSection("Nijatva apps", buildList {
+                        add(SheetAction("Open in Nijatva Gallery", R.drawable.ic_folder) {
+                            NijatvaApps.openInGallery(context, current.uri, current.mimeType)
+                        })
                         add(SheetAction("Edit in Nijatva Editor", R.drawable.ic_edit) {
                             // The sibling editor, or a plain message. Opening the in-app
                             // Photalius editor here made this row lie about what it does.
@@ -395,20 +398,26 @@ fun PhotoPagerScreen(
                             NijatvaApps.openCamera(context)
                         })
                     }),
-                    SheetSection("Edit", listOf(
-                        SheetAction("Edit in Photalius", R.drawable.ic_edit) {
+                    SheetSection("Edit", buildList {
+                        add(SheetAction("Edit in Photalius", R.drawable.ic_edit) {
                             onOpenEditor(current.uri)
+                        })
+                        if (current.isVideo) {
+                            add(SheetAction("Trim video", R.drawable.ic_edit) {
+                                trimOpen = true
+                            })
                         }
-                    )),
+                    }),
                     SheetSection("Cloud", listOf(
                         SheetAction("Back up now", R.drawable.ic_cloud_upload) {
-                            // No destination is configured, and none ships with the app.
+                            // Zoho-ready sync layer: item is queued persistently,
+                            // but nothing uploads until a Zoho account exists.
                             scope.launch {
                                 val result = context.findApp().container.syncEngine.enqueue(current.id)
                                 val message = when (result) {
                                     SyncResult.Success -> "Backed up"
                                     SyncResult.NotConfigured ->
-                                        "No backup destination is set \u2014 the item is queued on this device only"
+                                        "Zoho account not connected yet \u2014 item saved to the backup queue"
                                     is SyncResult.Error -> "Backup failed: ${result.message}"
                                 }
                                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -448,8 +457,8 @@ fun PhotoPagerScreen(
                         SheetAction("Convert to PDF", R.drawable.ic_pdf) {
                             onConvertPdf()
                         },
-                        SheetAction("Lens analysis", R.drawable.ic_lens) {
-                            onOpenLens(current.id)
+                        SheetAction("Google Lens", R.drawable.ic_lens) {
+                            GoogleLens.open(context, current.uri, current.mimeType)
                         },
                         SheetAction("Select text", R.drawable.ic_lens) {
                             // The photo stays on screen and the recognised lines are highlighted
@@ -457,11 +466,6 @@ fun PhotoPagerScreen(
                             // Share from the pill at the bottom.
                             selectTextOpen = true
                         },
-                        SheetAction("Visual matches on web", R.drawable.ic_search) {
-                            (context as? android.app.Activity)?.let { act ->
-                                MyLens.openVisualMatches(act, Uri.parse(current.uri))
-                            }
-                        }
                     ))
                 ),
                 onDismiss = { menuOpen = false }
@@ -472,6 +476,13 @@ fun PhotoPagerScreen(
             SelectTextScreen(
                 imageUri = current.uri,
                 onBack = { selectTextOpen = false }
+            )
+        }
+
+        if (trimOpen) {
+            TrimScreen(
+                videoUri = current.uri,
+                onBack = { trimOpen = false }
             )
         }
 
@@ -520,7 +531,7 @@ fun PhotoPagerScreen(
                 .padding(end = 18.dp, bottom = 74.dp)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.92f))
-                .clickable { onOpenLens(current.id) }
+                .clickable { GoogleLens.open(context, current.uri, current.mimeType) }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)

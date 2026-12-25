@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 
+import com.nijatva.photos.data.DefaultApps
+import com.nijatva.photos.data.DefaultRole
+
 /**
  * Hand-offs to the other Nijatva apps.
  *
@@ -73,6 +76,12 @@ object NijatvaApps {
 
     /** Nijatva Camera if installed, otherwise any still-image camera. */
     fun openCamera(context: Context): Boolean {
+        val chosen = DefaultApps.saved(context, DefaultRole.CAMERA)
+        if (chosen != null && chosen != CAMERA) {
+            context.packageManager.getLaunchIntentForPackage(chosen)?.let {
+                if (startOn(context, it, chosen)) return true
+            }
+        }
         context.packageManager.getLaunchIntentForPackage(CAMERA)?.let {
             if (startOn(context, it, CAMERA)) return true
         }
@@ -103,24 +112,37 @@ object NijatvaApps {
      * quietly substituting a different editor.
      */
     fun editInPhotoEditor(context: Context, uri: String, mime: String?): Boolean {
-        if (!isInstalled(context, PHOTO_EDITOR)) return false
         val intent = Intent(Intent.ACTION_EDIT).apply {
             setDataAndType(Uri.parse(uri), mime ?: "image/*")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
+        // The editor chosen in Default apps wins; Nijatva's is the fallback.
+        val chosen = DefaultApps.saved(context, DefaultRole.PHOTO_EDITOR)
+        if (chosen != null && chosen != PHOTO_EDITOR && DefaultApps.startIn(context, chosen, intent)) {
+            return true
+        }
+        if (!isInstalled(context, PHOTO_EDITOR)) return false
         return startOn(context, intent, PHOTO_EDITOR)
     }
 
-    /** Plays a video in Nijatva Video Player, else any player. */
+    /** Plays a video in the player chosen in Default apps, else Nijatva's, else any player. */
     fun playVideo(context: Context, uri: String, mime: String?): Boolean {
         val intent = viewOf(uri, mime ?: "video/*")
+        val chosen = DefaultApps.saved(context, DefaultRole.VIDEO_PLAYER)
+        if (chosen != null && chosen != VIDEO_PLAYER && DefaultApps.startIn(context, chosen, intent)) {
+            return true
+        }
         if (startOn(context, intent, VIDEO_PLAYER)) return true
         return startAny(context, intent, "Play with") || nothingFound(context, "play this video")
     }
 
-    /** Plays audio in Nijatva Music Player, else any player. */
+    /** Plays audio in the player chosen in Default apps, else Nijatva's, else any player. */
     fun playAudio(context: Context, uri: String, mime: String?): Boolean {
         val intent = viewOf(uri, mime ?: "audio/*")
+        val chosen = DefaultApps.saved(context, DefaultRole.MUSIC_PLAYER)
+        if (chosen != null && chosen != MUSIC_PLAYER && DefaultApps.startIn(context, chosen, intent)) {
+            return true
+        }
         if (startOn(context, intent, MUSIC_PLAYER)) return true
         return startAny(context, intent, "Play with") || nothingFound(context, "play this audio")
     }

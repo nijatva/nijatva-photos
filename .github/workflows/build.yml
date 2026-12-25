@@ -3,11 +3,12 @@ name: build
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # the release step needs this on a tag push
   packages: read
 
 jobs:
@@ -41,3 +42,14 @@ jobs:
           name: NijatvaPhotos-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 || \
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "Nijatva Photos ${GITHUB_REF_NAME#v}" \
+              --notes "Built from ${GITHUB_SHA} by the build workflow."
+          gh release upload "${GITHUB_REF_NAME}" app/build/outputs/apk/debug/*.apk --clobber
