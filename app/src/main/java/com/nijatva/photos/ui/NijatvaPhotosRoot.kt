@@ -56,18 +56,23 @@ import com.nijatva.photos.ui.screens.PhotoPagerScreen
 import com.nijatva.photos.ui.screens.PhotosScreen
 import com.nijatva.photos.ui.screens.SearchScreen
 import com.nijatva.photos.ui.screens.SettingsScreen
+import com.nijatva.photos.ui.screens.StorageScreen
 import com.nijatva.photos.ui.screens.SmartCategoriesScreen
 import com.nijatva.photos.ui.screens.TrashScreen
 import com.nijatva.photos.ui.screens.VaultScreen
 import kotlinx.coroutines.launch
 
 @Composable
-fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
+fun NijatvaPhotosRoot(initialMediaId: Long? = null, initialRoute: String? = null) {
     val navController = rememberNavController()
 
     // A photo handed over by Nijatva Gallery / Camera opens straight in the viewer.
     LaunchedEffect(initialMediaId) {
         if (initialMediaId != null) navController.navigate("photo/$initialMediaId")
+    }
+    // Launcher shortcut lands straight on its screen (search / vault / cleanup).
+    LaunchedEffect(initialRoute) {
+        if (initialRoute != null) navController.navigate(initialRoute)
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -192,7 +197,13 @@ fun NijatvaPhotosRoot(initialMediaId: Long? = null) {
                 TrashScreen(onBack = { navController.popBackStack() })
             }
             composable("cleanup") {
-                CleanupScreen(onBack = { navController.popBackStack() })
+                CleanupScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenStorage = { navController.navigate("storage") }
+                )
+            }
+            composable("storage") {
+                StorageScreen(onBack = { navController.popBackStack() })
             }
             composable("smart") {
                 SmartCategoriesScreen(

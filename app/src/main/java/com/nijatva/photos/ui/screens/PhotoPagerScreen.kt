@@ -115,6 +115,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.gestures.detectTransformGestures
+import com.nijatva.photos.ui.scanQrCode
+import com.nijatva.photos.ui.QrResult
+import android.content.ClipboardManager
+import android.content.ClipData
 
 /** Which album-sheet mode the viewer is showing. */
 private enum class AlbumPickerMode(val title: String) {
@@ -163,6 +167,8 @@ fun PhotoPagerScreen(
     // Whether the on-image Select text mode is open for the current photo.
     var selectTextOpen by remember { mutableStateOf(false) }
     var trimOpen by remember { mutableStateOf(false) }
+    var slideshow by remember { mutableStateOf(false) }
+    var qrResult by remember { mutableStateOf<QrResult?>(null) }
     val scope = rememberCoroutineScope()
 
     if (media.isEmpty()) {
@@ -176,6 +182,14 @@ fun PhotoPagerScreen(
     }
 
     val pagerState = rememberPagerState(initialPage = vm.initialIndex, pageCount = { media.size })
+
+    // Slideshow: advance every 3 seconds until the user taps to stop.
+    LaunchedEffect(slideshow) {
+        while (slideshow && media.size > 1) {
+            delay(3000)
+            pagerState.animateScrollToPage((pagerState.currentPage + 1) % media.size)
+        }
+    }
     val current = media[pagerState.currentPage.coerceIn(0, media.size - 1)]
     val isFavorite = current.id in favorites
 
@@ -395,6 +409,17 @@ fun PhotoPagerScreen(
                             add(SheetAction("Trim video", R.drawable.ic_edit) {
                                 trimOpen = true
                             })
+                            add(SheetAction("Save frame", R.drawable.ic_camera) {
+                                scope.launch {
+                                    val name = saveVideoFrame(context, current.uri)
+                                    Toast.makeText(
+                                        context,
+                                        if (name != null) "Saved $name to Pictures/Nijatva Photos"
+                                        else "Could not save the frame",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            })
                         }
                     }),
                     SheetSection("Cloud", listOf(
@@ -453,6 +478,21 @@ fun PhotoPagerScreen(
                             // on it: long-press a line, drag to extend, then Copy, Select all or
                             // Share from the pill at the bottom.
                             selectTextOpen = true
+                        },
+                        SheetAction("Scan QR code", R.drawable.ic_qr) {
+                            scope.launch {
+                                val found = scanQrCode(context, current.uri)
+                                if (found == null) {
+                                    Toast.makeText(
+                                        context, "No QR code in this photo", Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    qrResult = found
+                                }
+                            }
+                        },
+                        SheetAction("Slideshow", R.drawable.ic_play) {
+                            slideshow = true
                         },
                     ))
                 ),
@@ -574,6 +614,59 @@ fun PhotoPagerScreen(
                     vm.createAlbumAndAdd(name, current.id, move = mode == AlbumPickerMode.MOVE)
                 }
                 albumPicker = null
+            }
+        )
+    }
+
+    if (slideshow) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = 96.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable { slideshow = false }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "Slideshow · tap to stop",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+    }
+
+    qrResult?.let { qr ->
+        AlertDialog(
+            onDismissRequest = { qrResult = null },
+            title = { Text("QR code") },
+            text = { Text(qr.value) },
+            confirmButton = {
+                if (qr.isUrl) {
+                    TextButton(onClick = {
+                        qrResult = null
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(qr.value)))
+                        }.onFailure {
+                            Toast.makeText(context, "No browser found", Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text("Open") }
+                } else {
+                    TextButton(onClick = {
+                        context.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("QR", qr.value))
+                        qrResult = null
+                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                    }) { Text("Copy") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { qrResult = null }) { Text("Close") }
             }
         )
     }

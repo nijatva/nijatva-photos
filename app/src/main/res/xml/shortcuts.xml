@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_search"
+        android:shortcutShortLabel="@string/shortcut_search"
+        android:shortcutLongLabel="@string/shortcut_search">
+        <intent
+            android:action="com.nijatva.photos.action.SHORTCUT"
+            android:targetPackage="com.nijatva.photos"
+            android:targetClass="com.nijatva.photos.MainActivity">
+            <extra android:name="shortcut" android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="vault"
+        android:enabled="true"
+        android:icon="@drawable/ic_shield"
+        android:shortcutShortLabel="@string/shortcut_vault"
+        android:shortcutLongLabel="@string/shortcut_vault">
+        <intent
+            android:action="com.nijatva.photos.action.SHORTCUT"
+            android:targetPackage="com.nijatva.photos"
+            android:targetClass="com.nijatva.photos.MainActivity">
+            <extra android:name="shortcut" android:value="vault" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="cleanup"
+        android:enabled="true"
+        android:icon="@drawable/ic_storage"
+        android:shortcutShortLabel="@string/shortcut_cleanup"
+        android:shortcutLongLabel="@string/shortcut_cleanup">
+        <intent
+            android:action="com.nijatva.photos.action.SHORTCUT"
+            android:targetPackage="com.nijatva.photos"
+            android:targetClass="com.nijatva.photos.MainActivity">
+            <extra android:name="shortcut" android:value="cleanup" />
+        </intent>
+    </shortcut>
+</shortcuts>

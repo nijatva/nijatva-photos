@@ -12,9 +12,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val mediaId = mediaIdFrom(intent)
+        // Launcher shortcut: "search", "vault" or "cleanup" - a route in the nav graph.
+        val shortcut = intent?.getStringExtra("shortcut")
         setContent {
             NijatvaTheme {
-                NijatvaPhotosRoot(initialMediaId = mediaId)
+                NijatvaPhotosRoot(initialMediaId = mediaId, initialRoute = shortcut)
             }
         }
     }

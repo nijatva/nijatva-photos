@@ -308,3 +308,41 @@ suspend fun renameMedia(context: Context, item: MediaItem, newName: String): Ren
         }
     }
 }
+
+/**
+ * Saves one frame of the video as a JPEG in Pictures/Nijatva Photos.
+ * Returns the file name, or null if the frame could not be read.
+ */
+suspend fun saveVideoFrame(
+    context: Context,
+    uri: String,
+    atMs: Long = 0L
+): String? = withContext(Dispatchers.IO) {
+    val retriever = android.media.MediaMetadataRetriever()
+    try {
+        retriever.setDataSource(context, Uri.parse(uri))
+        val frame = retriever.getFrameAtTime(
+            atMs * 1000L,
+            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        ) ?: return@withContext null
+        val name = "frame_${System.currentTimeMillis()}.jpg"
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Nijatva Photos")
+            }
+        }
+        val target = context.contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+        ) ?: return@withContext null
+        context.contentResolver.openOutputStream(target)?.use { out ->
+            frame.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        }
+        name
+    } catch (e: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}

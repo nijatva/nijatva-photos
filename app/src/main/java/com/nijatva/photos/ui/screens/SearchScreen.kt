@@ -65,7 +65,7 @@ fun SearchScreen(
                 value = query,
                 onValueChange = vm::onQueryChange,
                 placeholder = { Text("File names, or text inside a photo...") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier.weight(1f)

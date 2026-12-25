@@ -24,4 +24,8 @@
     <string name="default_apps_clear">Ask every time</string>
     <string name="default_apps_back">Back</string>
     <string name="default_apps_row_subtitle">Music, video, camera, recorder, editor, documents</string>
+    <!-- Launcher shortcuts -->
+    <string name="shortcut_search">Search photos</string>
+    <string name="shortcut_vault">Private vault</string>
+    <string name="shortcut_cleanup">Clean up storage</string>
 </resources>

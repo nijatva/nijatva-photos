@@ -42,7 +42,7 @@ import com.nijatva.photos.ui.vm.CleanupViewModel
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CleanupScreen(onBack: () -> Unit) {
+fun CleanupScreen(onBack: () -> Unit, onOpenStorage: () -> Unit = {}) {
     val vm: CleanupViewModel = viewModel(factory = CleanupVMFactory)
 
     val duplicateGroups by vm.duplicateGroups.collectAsStateWithLifecycle()
@@ -57,6 +57,14 @@ fun CleanupScreen(onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onOpenStorage) {
+                        Icon(
+                            androidx.compose.ui.res.painterResource(R.drawable.ic_storage),
+                            contentDescription = "Storage breakdown"
+                        )
                     }
                 }
             )
