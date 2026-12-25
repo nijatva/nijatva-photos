@@ -112,6 +112,9 @@ import com.nijatva.photos.ui.vm.PhotoPagerVMFactory
 import com.nijatva.photos.ui.vm.PhotoPagerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.detectTransformGestures
 
 /** Which album-sheet mode the viewer is showing. */
 private enum class AlbumPickerMode(val title: String) {
@@ -287,20 +290,9 @@ fun PhotoPagerScreen(
             if (pageItem.isVideo) {
                 VideoPlayer(uri = pageItem.uri, modifier = Modifier.fillMaxSize())
             } else {
-                AsyncImage(
-                    model = pageItem.uri,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // Long-press the photo to jump straight into Select text, the way
-                        // Google Photos does. Swiping still pages: this only reacts to a
-                        // press that stays put.
-                        .pointerInput(pageItem.id) {
-                            detectTapGestures(
-                                onLongPress = { selectTextOpen = true }
-                            )
-                        }
+                ZoomablePhoto(
+                    uri = pageItem.uri,
+                    onLongPress = { selectTextOpen = true }
                 )
             }
         }
@@ -1013,4 +1005,56 @@ private fun saveCaptureToGallery(context: android.content.Context, source: andro
     }
 } catch (e: Exception) {
     false
+}
+
+/**
+ * The photo, with the two gestures every gallery has: pinch to zoom, and double-tap to jump
+ * between fit and 2.5x. Panning only starts once the photo is zoomed in, so at fit size a
+ * horizontal swipe still turns the page. Long-press is still Select text.
+ */
+@Composable
+private fun ZoomablePhoto(uri: String, onLongPress: () -> Unit) {
+    var scale by remember(uri) { mutableFloatStateOf(1f) }
+    var offset by remember(uri) { mutableStateOf(Offset.Zero) }
+    val zoomed = scale > 1f
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(uri) {
+                detectTapGestures(
+                    onLongPress = { onLongPress() },
+                    onDoubleTap = {
+                        if (zoomed) {
+                            scale = 1f
+                            offset = Offset.Zero
+                        } else {
+                            scale = 2.5f
+                        }
+                    }
+                )
+            }
+            .pointerInput(uri, zoomed) {
+                if (zoomed) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 6f)
+                        offset = if (scale <= 1f) Offset.Zero else offset + pan
+                    }
+                }
+            }
+    ) {
+        AsyncImage(
+            model = uri,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                }
+        )
+    }
 }

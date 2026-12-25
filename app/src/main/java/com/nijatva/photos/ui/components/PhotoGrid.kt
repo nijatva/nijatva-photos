@@ -44,6 +44,18 @@ import com.nijatva.photos.data.Memory
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.gestures.detectDragGestures
 
 private sealed interface GridEntry {
     data class Header(val label: String, val count: Int) : GridEntry
@@ -64,11 +76,19 @@ fun PhotoGrid(
     // media, favorites and onOpenPhoto positionally keep compiling.
     selected: Set<Long> = emptySet(),
     onToggleSelect: (MediaItem) -> Unit = {},
-    extraContent: (LazyGridScope.() -> Unit)? = null
+    extraContent: (LazyGridScope.() -> Unit)? = null,
+    // Fast-scroll bar on the right edge, the way Google Photos has it. Off by default:
+    // only the Photos tab asks for it.
+    showScrubber: Boolean = false,
+    // How many items extraContent adds at the top, so the scrubber lands on the right day.
+    leadingItems: Int = 0
 ) {
     val entries = remember(media) { groupByDay(media) }
+    val gridState = rememberLazyGridState()
+    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(1.dp)
     ) {
@@ -99,6 +119,12 @@ fun PhotoGrid(
                 }
             }
         }
+    }
+    if (showScrubber && entries.size > 24) {
+        Box(Modifier.align(Alignment.CenterEnd)) {
+            TimelineScrubber(entries, leadingItems, gridState)
+        }
+    }
     }
 }
 
@@ -260,6 +286,73 @@ fun MemoryCard(memory: Memory, onClick: () -> Unit) {
                 if (memory.items.size == 1) "1 photo" else "${memory.items.size} photos",
                 color = Color.White.copy(alpha = 0.8f),
                 style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+/**
+ * Fast-scroll bar: drag along the right edge and the grid jumps to that day, with the date
+ * shown in a small bubble - the way Google Photos does it.
+ */
+@Composable
+private fun TimelineScrubber(
+    entries: List<GridEntry>,
+    leadingItems: Int,
+    gridState: LazyGridState
+) {
+    val scope = rememberCoroutineScope()
+    var height by remember { mutableIntStateOf(0) }
+    var bubble by remember { mutableStateOf<String?>(null) }
+    val headerIndexes = remember(entries) {
+        entries.mapIndexedNotNull { index, entry ->
+            if (entry is GridEntry.Header) index else null
+        }
+    }
+
+    fun jump(y: Float) {
+        if (height <= 0 || entries.isEmpty()) return
+        val fraction = (y / height).coerceIn(0f, 1f)
+        val entryIndex = (fraction * (entries.size - 1)).toInt()
+        bubble = headerIndexes.lastOrNull { it <= entryIndex }
+            ?.let { (entries[it] as GridEntry.Header).label }
+        scope.launch { gridState.scrollToItem((leadingItems + entryIndex).coerceAtLeast(0)) }
+    }
+
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .width(28.dp)
+            .onSizeChanged { height = it.height }
+            .pointerInput(entries) {
+                detectDragGestures(
+                    onDragStart = { jump(it.y) },
+                    onDrag = { change, _ -> jump(change.position.y) },
+                    onDragEnd = { bubble = null },
+                    onDragCancel = { bubble = null }
+                )
+            }
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .padding(vertical = 16.dp, horizontal = 4.dp)
+                .width(3.dp)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f))
+        )
+        bubble?.let { label ->
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
     }

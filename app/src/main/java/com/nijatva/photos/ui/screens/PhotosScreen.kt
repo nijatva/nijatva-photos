@@ -244,7 +244,10 @@ fun PhotosScreen(
                 onOpenPhoto = onOpenPhoto,
                 onToggleSelect = { item ->
                     selected = if (item.id in selected) selected - item.id else selected + item.id
-                }
+                },
+                showScrubber = true,
+                // The Memories carousel is one extra item at the top when it is shown.
+                leadingItems = if (memories.isNotEmpty()) 1 else 0
             ) {
                 if (memories.isNotEmpty()) {
                     item(key = "memories", span = { GridItemSpan(maxCurrentLineSpan) }) {
