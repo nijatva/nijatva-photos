@@ -34,7 +34,12 @@ jobs:
 
       - name: Name the APK
         run: |
-          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          # On a tag push the tag name wins, so the file always matches the release.
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          fi
           cd app/build/outputs/apk/debug
           mv app-debug.apk "NijatvaPhotos-${VERSION}.apk"
           ls -lh
