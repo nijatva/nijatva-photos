@@ -92,38 +92,40 @@ class MediaStoreDataSource(private val context: Context) {
      * grey pixels and each pixel is compared with the one to its right. Two photos that
      * look alike have hashes that differ in only a few bits.
      */
-    fun perceptualHash(uri: String): Long? = try {
-        val u = Uri.parse(uri)
-        val bitmap: Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            context.contentResolver.loadThumbnail(u, android.util.Size(9, 8), null)
-        } else {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(u)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
+    fun perceptualHash(uri: String): Long? {
+        return try {
+            val u = Uri.parse(uri)
+            val bitmap: Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                context.contentResolver.loadThumbnail(u, android.util.Size(9, 8), null)
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(u)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                var sample = 1
+                while (bounds.outWidth / sample > 64 || bounds.outHeight / sample > 64) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(u)?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                }
             }
-            var sample = 1
-            while (bounds.outWidth / sample > 64 || bounds.outHeight / sample > 64) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.contentResolver.openInputStream(u)?.use {
-                BitmapFactory.decodeStream(it, null, opts)
+            if (bitmap == null) return null
+            val scaled = Bitmap.createScaledBitmap(bitmap, 9, 8, true)
+            var hash = 0L
+            var bit = 0
+            for (y in 0 until 8) {
+                for (x in 0 until 8) {
+                    val left = grey(scaled.getPixel(x, y))
+                    val right = grey(scaled.getPixel(x + 1, y))
+                    if (left > right) hash = hash or (1L shl bit)
+                    bit++
+                }
             }
+            scaled.recycle()
+            hash
+        } catch (e: Exception) {
+            null
         }
-        if (bitmap == null) return null
-        val scaled = Bitmap.createScaledBitmap(bitmap, 9, 8, true)
-        var hash = 0L
-        var bit = 0
-        for (y in 0 until 8) {
-            for (x in 0 until 8) {
-                val left = grey(scaled.getPixel(x, y))
-                val right = grey(scaled.getPixel(x + 1, y))
-                if (left > right) hash = hash or (1L shl bit)
-                bit++
-            }
-        }
-        scaled.recycle()
-        hash
-    } catch (e: Exception) {
-        null
     }
 
     private fun grey(color: Int): Int =
