@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  packages: read   # com.nijatva:signature comes from GitHub Packages
 
 jobs:
   build-and-check:
@@ -23,6 +24,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
 
       - name: Assemble (debug)
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/setup-python@v5
