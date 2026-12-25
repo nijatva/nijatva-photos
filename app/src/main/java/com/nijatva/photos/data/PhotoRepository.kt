@@ -183,6 +183,24 @@ class PhotoRepository(
             .sortedByDescending { it.size }
     }
 
+    /**
+     * Photos that look out of focus: their sharpness score (Laplacian variance on a
+     * thumbnail) is below [maxScore]. Runs on demand and reports progress.
+     */
+    suspend fun blurryPhotos(
+        maxScore: Double = 100.0,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<MediaItem> = withContext(Dispatchers.IO) {
+        val base = cachedMedia.ifEmpty { refresh() }.filter { !it.isVideo }
+        val out = ArrayList<MediaItem>()
+        base.forEachIndexed { index, item ->
+            val score = mediaSource.blurScore(item.uri)
+            if (score != null && score < maxScore) out += item
+            onProgress(index + 1, base.size)
+        }
+        out
+    }
+
     /** The largest files on the device (videos and photos). */
     suspend fun largeFiles(): List<MediaItem> = withContext(Dispatchers.IO) {
         val base = cachedMedia.ifEmpty { refresh() }

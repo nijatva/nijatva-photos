@@ -51,6 +51,8 @@ fun CleanupScreen(onBack: () -> Unit, onOpenStorage: () -> Unit = {}) {
     val largeFiles by vm.largeFiles.collectAsStateWithLifecycle()
     val similarGroups by vm.similarGroups.collectAsStateWithLifecycle()
     val similarProgress by vm.similarProgress.collectAsStateWithLifecycle()
+    val blurryPhotos by vm.blurryPhotos.collectAsStateWithLifecycle()
+    val blurryProgress by vm.blurryProgress.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { vm.load() }
 
@@ -147,6 +149,50 @@ fun CleanupScreen(onBack: () -> Unit, onOpenStorage: () -> Unit = {}) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         group.forEach { item -> CleanupRow(item, vm) }
+                    }
+                }
+            }
+
+            // ---- Blurry photos: sharpness score, on demand ----
+            item {
+                Text(
+                    "Blurry photos",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            item {
+                val progress = blurryProgress
+                when {
+                    progress != null -> Column {
+                        Text(
+                            "Checking sharpness\u2026 ${progress.first} / ${progress.second}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                if (progress.second > 0) {
+                                    progress.first.toFloat() / progress.second
+                                } else 0f
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    blurryPhotos.isEmpty() -> Button(onClick = { vm.findBlurry() }) {
+                        Text("Find blurry photos")
+                    }
+                    else -> Text(
+                        "${blurryPhotos.size} photo(s) look out of focus",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            items(blurryPhotos) { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Box(Modifier.padding(12.dp)) {
+                        CleanupRow(item, vm)
                     }
                 }
             }

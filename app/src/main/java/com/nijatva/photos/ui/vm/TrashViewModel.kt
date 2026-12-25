@@ -49,6 +49,21 @@ class CleanupViewModel(private val repository: PhotoRepository) : ViewModel() {
     val similarGroups = MutableStateFlow<List<List<MediaItem>>>(emptyList())
     val similarProgress = MutableStateFlow<Pair<Int, Int>?>(null)
 
+    /** Photos that look out of focus. Filled on demand - hashing every thumbnail is slow. */
+    val blurryPhotos = MutableStateFlow<List<MediaItem>>(emptyList())
+    val blurryProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    fun findBlurry() {
+        if (blurryProgress.value != null) return
+        viewModelScope.launch {
+            blurryProgress.value = 0 to 0
+            blurryPhotos.value = repository.blurryPhotos { done, total ->
+                blurryProgress.value = done to total
+            }
+            blurryProgress.value = null
+        }
+    }
+
     fun findSimilar() {
         if (similarProgress.value != null) return
         viewModelScope.launch {
@@ -77,6 +92,7 @@ class CleanupViewModel(private val repository: PhotoRepository) : ViewModel() {
             similarGroups.value = similarGroups.value
                 .map { group -> group.filterNot { it.id == mediaId } }
                 .filter { it.size > 1 }
+            blurryPhotos.value = blurryPhotos.value.filterNot { it.id == mediaId }
         }
     }
 }

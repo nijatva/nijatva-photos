@@ -130,4 +130,40 @@ class MediaStoreDataSource(private val context: Context) {
 
     private fun grey(color: Int): Int =
         ((color shr 16 and 0xFF) * 299 + (color shr 8 and 0xFF) * 587 + (color and 0xFF) * 114) / 1000
+
+    /**
+     * Sharpness score: the variance of the Laplacian over a small greyscale copy of the
+     * thumbnail. A sharp photo has crisp edges and scores high; a blurry one is smooth
+     * and scores low. Null when the photo cannot be read.
+     */
+    fun blurScore(uri: String): Double? {
+        return try {
+            val u = Uri.parse(uri)
+            val bitmap: Bitmap = context.contentResolver
+                .loadThumbnail(u, android.util.Size(256, 256), null) ?: return null
+            val w = bitmap.width
+            val h = bitmap.height
+            if (w < 3 || h < 3) return null
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val grey = IntArray(w * h) { grey(pixels[it]) }
+            var sum = 0.0
+            var sumSq = 0.0
+            var n = 0
+            for (y in 1 until h - 1) {
+                for (x in 1 until w - 1) {
+                    val i = y * w + x
+                    val lap = 4 * grey[i] - grey[i - 1] - grey[i + 1] - grey[i - w] - grey[i + w]
+                    sum += lap
+                    sumSq += lap.toDouble() * lap
+                    n++
+                }
+            }
+            if (n == 0) return null
+            val mean = sum / n
+            sumSq / n - mean * mean
+        } catch (e: Exception) {
+            null
+        }
+    }
 }
