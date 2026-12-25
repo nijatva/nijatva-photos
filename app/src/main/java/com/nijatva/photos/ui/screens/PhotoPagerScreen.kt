@@ -102,7 +102,9 @@ import com.nijatva.photos.ui.components.SheetAction
 import com.nijatva.photos.ui.components.SheetSection
 import com.nijatva.photos.ui.components.formatSize
 import com.nijatva.photos.ui.convertToPdf
+import com.nijatva.photos.ui.SharePrivacy
 import com.nijatva.photos.ui.readExifLocation
+import com.nijatva.photos.ui.readSharePrivacy
 import com.nijatva.photos.ui.sendToGooglePhotos
 import com.nijatva.photos.ui.prepareScrubbedShare
 import com.nijatva.photos.ui.renameMedia
@@ -181,6 +183,7 @@ fun PhotoPagerScreen(
     var rateOpen by remember { mutableStateOf(false) }
     var tagsOpen by remember { mutableStateOf(false) }
     var exifOpen by remember { mutableStateOf(false) }
+    var sharePrompt by remember { mutableStateOf<SharePrivacy?>(null) }
     var currentRating by remember { mutableStateOf(0) }
     var currentTags by remember { mutableStateOf<List<String>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -559,7 +562,16 @@ fun PhotoPagerScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            IconButton(onClick = { scope.launch { shareItem(context, current) } }) {
+            IconButton(onClick = {
+                scope.launch {
+                    val info = readSharePrivacy(context, current)
+                    if (info.hasLocation || info.hasCamera || info.hasDate) {
+                        sharePrompt = info
+                    } else {
+                        shareItem(context, current)
+                    }
+                }
+            }) {
                 Icon(Icons.Filled.Share, "Share", tint = Color.White)
             }
             IconButton(onClick = { vm.toggleFavorite(current.id) }) {
@@ -674,6 +686,36 @@ fun PhotoPagerScreen(
                 )
             }
         }
+    }
+
+    sharePrompt?.let { info ->
+        AlertDialog(
+            onDismissRequest = { sharePrompt = null },
+            title = { Text("Share this photo?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("This photo carries:")
+                    if (info.hasLocation) Text("\u2022 Location (GPS)")
+                    if (info.hasCamera) Text("\u2022 Camera details")
+                    if (info.hasDate) Text("\u2022 Date taken")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    sharePrompt = null
+                    scope.launch { shareItem(context, current, forceScrub = true) }
+                }) { Text("Share without metadata") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        sharePrompt = null
+                        scope.launch { shareItem(context, current) }
+                    }) { Text("Share as is") }
+                    TextButton(onClick = { sharePrompt = null }) { Text("Cancel") }
+                }
+            }
+        )
     }
 
     if (exifOpen) {
@@ -1078,11 +1120,15 @@ private fun CircleAction(icon: ImageVector, contentDescription: String, onClick:
     }
 }
 
-private suspend fun shareItem(context: Context, item: MediaItem) {
+private suspend fun shareItem(
+    context: Context,
+    item: MediaItem,
+    forceScrub: Boolean = false
+) {
     var uriToShare = Uri.parse(item.uri)
     var scrubbed = false
-    // "Erase personal information" (Settings): images are shared without EXIF.
-    if (Prefs.stripMetadata(context) && !item.isVideo) {
+    // "Erase personal information" (Settings), or the privacy prompt before sharing.
+    if ((forceScrub || Prefs.stripMetadata(context)) && !item.isVideo) {
         val file = prepareScrubbedShare(context, item)
         if (file != null) {
             uriToShare = FileProvider.getUriForFile(

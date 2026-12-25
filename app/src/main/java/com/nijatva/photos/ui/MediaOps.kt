@@ -256,6 +256,28 @@ fun sendToGooglePhotos(context: Context, item: MediaItem) {
     }
 }
 
+/** What a photo would reveal if shared as it is. */
+data class SharePrivacy(val hasLocation: Boolean, val hasCamera: Boolean, val hasDate: Boolean)
+
+/** Reads the tags that matter for the privacy warning before sharing. */
+suspend fun readSharePrivacy(context: Context, item: MediaItem): SharePrivacy =
+    withContext(Dispatchers.IO) {
+        if (item.isVideo) return@withContext SharePrivacy(false, false, false)
+        try {
+            context.contentResolver.openInputStream(Uri.parse(item.uri))?.use { input ->
+                val exif = ExifInterface(input)
+                SharePrivacy(
+                    hasLocation = exif.latLong != null,
+                    hasCamera = !exif.getAttribute(ExifInterface.TAG_MAKE).isNullOrBlank() ||
+                        !exif.getAttribute(ExifInterface.TAG_MODEL).isNullOrBlank(),
+                    hasDate = !exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL).isNullOrBlank()
+                )
+            } ?: SharePrivacy(false, false, false)
+        } catch (e: Exception) {
+            SharePrivacy(false, false, false)
+        }
+    }
+
 /** Reads GPS coordinates from an image's EXIF, or null if absent. */
 suspend fun readExifLocation(context: Context, item: MediaItem): String? =
     withContext(Dispatchers.IO) {
