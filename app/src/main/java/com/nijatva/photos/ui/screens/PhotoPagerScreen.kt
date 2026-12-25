@@ -209,6 +209,9 @@ fun PhotoPagerScreen(
     val current = media[pagerState.currentPage.coerceIn(0, media.size - 1)]
     val isFavorite = current.id in favorites
 
+    // Remember what was viewed (Explore -> Recently viewed).
+    LaunchedEffect(current.id) { Prefs.addRecentlyViewed(context, current.id) }
+
     // ---- actions (need `current`, so they live here) ----
 
     val doConvertPdf: () -> Unit = {
@@ -1042,6 +1045,11 @@ private fun DetailsSheet(
             Text(
                 if (!locationChecked) "Checking location\u2026"
                 else (location ?: "No location information"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "Source: ${com.nijatva.photos.data.MediaSource.of(item)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

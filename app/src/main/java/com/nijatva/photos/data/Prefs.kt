@@ -18,6 +18,7 @@ object Prefs {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_ACCENT = "accent_colour"
     private const val KEY_DYNAMIC = "dynamic_colour"
+    private const val KEY_RECENTLY_VIEWED = "recently_viewed"
 
     val SECTION_IDS = listOf("moreAlbums", "featured", "mediaTypes", "more")
 
@@ -152,5 +153,19 @@ object Prefs {
     fun setDynamicColor(context: Context, value: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_DYNAMIC, value).apply()
+    }
+
+    /** Ids of the last photos opened in the viewer, newest first (max 30). */
+    fun recentlyViewed(context: Context): List<Long> =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_RECENTLY_VIEWED, "")!!
+            .split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+
+    fun addRecentlyViewed(context: Context, id: Long) {
+        val current = recentlyViewed(context).filter { it != id }
+        val next = (listOf(id) + current).take(30)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_RECENTLY_VIEWED, next.joinToString(",")).apply()
     }
 }

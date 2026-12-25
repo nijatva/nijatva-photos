@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.nijatva.photos.data.MediaItem
+import com.nijatva.photos.data.Prefs
 import com.nijatva.photos.ui.components.PhotoGrid
 import com.nijatva.photos.ui.vm.PhotosVMFactory
 import com.nijatva.photos.ui.vm.PhotosViewModel
@@ -74,6 +76,13 @@ fun ExploreScreen(
 
     val media by photos.media.collectAsStateWithLifecycle()
     val favorites by photos.favorites.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    val recent = remember(media) {
+        Prefs.recentlyViewed(context)
+            .mapNotNull { id -> media.firstOrNull { it.id == id } }
+            .take(12)
+    }
 
     var selectedYear by remember { mutableStateOf<Int?>(null) }
 
@@ -152,6 +161,24 @@ fun ExploreScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+
+        if (recent.isNotEmpty()) {
+            SectionTitle("Recently viewed")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowItems(recent) { item ->
+                    AsyncImage(
+                        model = item.uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenPhoto(item) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
         }
 
         if (people.isNotEmpty()) {

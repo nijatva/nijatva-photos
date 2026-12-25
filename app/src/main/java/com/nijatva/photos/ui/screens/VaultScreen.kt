@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,15 @@ import com.nijatva.photos.ui.vm.VaultViewModel
 @Composable
 fun VaultScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+
+    // The vault is private: no screenshots, and no preview in the recents list while it is open.
+    val vaultActivity = remember { context.findActivityOrNull() }
+    DisposableEffect(vaultActivity) {
+        vaultActivity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose {
+            vaultActivity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
     val vm: VaultViewModel = viewModel(factory = VaultVMFactory)
     val items by vm.items.collectAsStateWithLifecycle()
 
@@ -179,4 +189,13 @@ fun VaultScreen(onBack: () -> Unit) {
             }
         )
     }
+}
+
+private fun android.content.Context.findActivityOrNull(): android.app.Activity? {
+    var c: android.content.Context = this
+    while (c is android.content.ContextWrapper) {
+        if (c is android.app.Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
