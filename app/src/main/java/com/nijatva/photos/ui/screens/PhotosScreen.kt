@@ -61,6 +61,8 @@ import androidx.compose.material3.IconButton
 
 import androidx.compose.ui.platform.LocalContext
 import com.nijatva.photos.data.MediaItem
+import com.nijatva.photos.data.PhotoStack
+import com.nijatva.photos.data.buildStacks
 import com.nijatva.photos.data.Prefs
 import com.nijatva.photos.ui.components.MemoryCard
 import com.nijatva.photos.ui.components.PhotoGrid
@@ -131,6 +133,18 @@ fun PhotosScreen(
         if (newestFirst) media else media.asReversed()
     }
 
+    // Bursts: 3+ photos from the same folder taken within 10 seconds of each other show as
+    // one cell with a count badge; tapping it opens the whole burst.
+    val stacks = remember(sortedMedia) { buildStacks(sortedMedia) }
+    val stackByCover = remember(stacks) { stacks.associateBy { it.cover.id } }
+    val stackSizes = remember(stackByCover) { stackByCover.mapValues { it.value.items.size } }
+    val hiddenByStack = remember(stacks) {
+        stacks.flatMap { it.items.drop(1) }.map { it.id }.toSet()
+    }
+    val gridMedia = remember(sortedMedia, hiddenByStack) {
+        sortedMedia.filter { it.id !in hiddenByStack }
+    }
+
     // ---- multi-select ----
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val selectedItems = remember(selected, sortedMedia) {
@@ -150,6 +164,7 @@ fun PhotosScreen(
     val scope = rememberCoroutineScope()
     var batchRename by remember { mutableStateOf(false) }
     var comparePair by remember { mutableStateOf<Pair<MediaItem, MediaItem>?>(null) }
+    var openStack by remember { mutableStateOf<PhotoStack?>(null) }
 
     fun renameSelected(base: String) {
         val items = selectedItems
@@ -276,16 +291,20 @@ fun PhotosScreen(
             }
 
             else -> PhotoGrid(
-                media = sortedMedia,
+                media = gridMedia,
                 favorites = favorites,
                 selected = selected,
-                onOpenPhoto = onOpenPhoto,
+                onOpenPhoto = { item ->
+                    val stack = stackByCover[item.id]
+                    if (stack != null) openStack = stack else onOpenPhoto(item)
+                },
                 onToggleSelect = { item ->
                     selected = if (item.id in selected) selected - item.id else selected + item.id
                 },
                 showScrubber = true,
                 // The Memories carousel is one extra item at the top when it is shown.
-                leadingItems = if (memories.isNotEmpty()) 1 else 0
+                leadingItems = if (memories.isNotEmpty()) 1 else 0,
+                stackSizes = stackSizes
             ) {
                 if (memories.isNotEmpty()) {
                     item(key = "memories", span = { GridItemSpan(maxCurrentLineSpan) }) {
@@ -331,6 +350,42 @@ fun PhotosScreen(
                 TextButton(onClick = { batchRename = false }) { Text("Cancel") }
             }
         )
+    }
+
+    openStack?.let { stack ->
+        Dialog(
+            onDismissRequest = { openStack = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(8.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${stack.items.size} similar photos",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
+                    )
+                    TextButton(onClick = { openStack = null }) { Text("Close") }
+                }
+                PhotoGrid(
+                    media = stack.items,
+                    favorites = favorites,
+                    onOpenPhoto = { item ->
+                        openStack = null
+                        onOpenPhoto(item)
+                    }
+                )
+            }
+        }
     }
 
     comparePair?.let { pair ->

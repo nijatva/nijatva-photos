@@ -81,6 +81,8 @@ fun PhotoGrid(
     showScrubber: Boolean = false,
     // How many items extraContent adds at the top, so the scrubber lands on the right day.
     leadingItems: Int = 0,
+    // Photos that are the cover of a burst: cover id -> number of photos in the burst.
+    stackSizes: Map<Long, Int> = emptyMap(),
     // Must stay last: callers pass it as a trailing lambda.
     extraContent: (LazyGridScope.() -> Unit)? = null
 ) {
@@ -112,6 +114,7 @@ fun PhotoGrid(
                         item = entry.item,
                         selected = entry.item.id in selected,
                         selectionMode = selecting,
+                        stackCount = stackSizes[entry.item.id] ?: 0,
                         onClick = {
                             if (selecting) onToggleSelect(entry.item) else onOpenPhoto(entry.item)
                         },
@@ -188,6 +191,7 @@ fun PhotoCell(
     item: MediaItem,
     selected: Boolean = false,
     selectionMode: Boolean = false,
+    stackCount: Int = 0,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {}
 ) {
@@ -214,6 +218,18 @@ fun PhotoCell(
                     .padding(4.dp)
                     .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp)
+            )
+        }
+        if (stackCount > 1) {
+            Text(
+                stackCount.toString(),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
             )
         }
         if (selectionMode) {
