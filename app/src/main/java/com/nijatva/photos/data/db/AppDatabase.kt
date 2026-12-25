@@ -77,6 +77,20 @@ data class MediaIndexEntity(
     val indexedAt: Long = System.currentTimeMillis()
 )
 
+/** Free-form tags on a photo: "work", "travel", "family". */
+@Entity(tableName = "media_tags", primaryKeys = ["mediaId", "tag"])
+data class MediaTagEntity(
+    val mediaId: Long,
+    val tag: String
+)
+
+/** 1-5 star rating. A missing row means the photo is not rated. */
+@Entity(tableName = "media_rating")
+data class MediaRatingEntity(
+    @PrimaryKey val mediaId: Long,
+    val stars: Int
+)
+
 /** Items moved to trash: hidden from the gallery until restored or deleted. */
 @Entity(tableName = "trash")
 data class TrashEntity(
@@ -188,6 +202,36 @@ interface MediaIndexDao {
 }
 
 @Dao
+interface TagDao {
+    @Query("SELECT tag FROM media_tags WHERE mediaId = :mediaId ORDER BY tag")
+    suspend fun tagsFor(mediaId: Long): List<String>
+
+    @Query("SELECT DISTINCT tag FROM media_tags ORDER BY tag")
+    suspend fun allTags(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun add(entry: MediaTagEntity)
+
+    @Query("DELETE FROM media_tags WHERE mediaId = :mediaId AND tag = :tag")
+    suspend fun remove(mediaId: Long, tag: String)
+
+    @Query("SELECT mediaId FROM media_tags WHERE tag = :tag")
+    suspend fun idsWithTag(tag: String): List<Long>
+}
+
+@Dao
+interface RatingDao {
+    @Query("SELECT * FROM media_rating")
+    suspend fun all(): List<MediaRatingEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun set(entry: MediaRatingEntity)
+
+    @Query("DELETE FROM media_rating WHERE mediaId = :mediaId")
+    suspend fun clear(mediaId: Long)
+}
+
+@Dao
 interface TrashDao {
     @Insert
     suspend fun insert(entity: TrashEntity)
@@ -244,6 +288,19 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `media_tags` " +
+                "(`mediaId` INTEGER NOT NULL, `tag` TEXT NOT NULL, PRIMARY KEY(`mediaId`, `tag`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `media_rating` " +
+                "(`mediaId` INTEGER NOT NULL, `stars` INTEGER NOT NULL, PRIMARY KEY(`mediaId`))"
+        )
+    }
+}
+
 @Database(
     entities = [
         AlbumEntity::class,
@@ -252,9 +309,11 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
         UploadQueueEntity::class,
         PrivateMediaEntity::class,
         TrashEntity::class,
-        MediaIndexEntity::class
+        MediaIndexEntity::class,
+        MediaTagEntity::class,
+        MediaRatingEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -264,6 +323,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun privateMediaDao(): PrivateMediaDao
     abstract fun trashDao(): TrashDao
     abstract fun mediaIndexDao(): MediaIndexDao
+    abstract fun tagDao(): TagDao
+    abstract fun ratingDao(): RatingDao
 
     companion object {
         fun build(context: Context): AppDatabase =
@@ -272,7 +333,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "zoho_photos.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

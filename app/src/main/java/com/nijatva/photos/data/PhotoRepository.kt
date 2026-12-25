@@ -4,6 +4,8 @@ import com.nijatva.photos.data.db.AlbumEntity
 import com.nijatva.photos.data.db.AlbumPhotoEntity
 import com.nijatva.photos.data.db.AppDatabase
 import com.nijatva.photos.data.db.FavoriteEntity
+import com.nijatva.photos.data.db.MediaRatingEntity
+import com.nijatva.photos.data.db.MediaTagEntity
 import com.nijatva.photos.data.db.PrivateMediaEntity
 import com.nijatva.photos.data.db.TrashEntity
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +32,30 @@ class PhotoRepository(
         if (q.isEmpty()) return emptyList()
         return db.mediaIndexDao().idsWithText(q)
     }
+
+    // ---- tags and star ratings ----
+
+    suspend fun tagsFor(mediaId: Long): List<String> = db.tagDao().tagsFor(mediaId)
+
+    suspend fun allTags(): List<String> = db.tagDao().allTags()
+
+    suspend fun addTag(mediaId: Long, tag: String) {
+        val clean = tag.trim().lowercase()
+        if (clean.isNotEmpty()) db.tagDao().add(MediaTagEntity(mediaId, clean))
+    }
+
+    suspend fun removeTag(mediaId: Long, tag: String) = db.tagDao().remove(mediaId, tag)
+
+    suspend fun ratingOf(mediaId: Long): Int =
+        db.ratingDao().all().firstOrNull { it.mediaId == mediaId }?.stars ?: 0
+
+    suspend fun setRating(mediaId: Long, stars: Int) {
+        if (stars <= 0) db.ratingDao().clear(mediaId)
+        else db.ratingDao().set(MediaRatingEntity(mediaId, stars.coerceIn(1, 5)))
+    }
+
+    suspend fun idsWithTag(tag: String): List<Long> =
+        db.tagDao().idsWithTag(tag.trim().lowercase())
 
     /** All media, unfiltered (used by the vault). */
     private var allCached: List<MediaItem> = emptyList()

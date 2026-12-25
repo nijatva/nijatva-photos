@@ -120,6 +120,9 @@ import com.nijatva.photos.ui.scanQrCode
 import com.nijatva.photos.ui.QrResult
 import android.content.ClipboardManager
 import android.content.ClipData
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
 /** Which album-sheet mode the viewer is showing. */
 private enum class AlbumPickerMode(val title: String) {
@@ -128,6 +131,7 @@ private enum class AlbumPickerMode(val title: String) {
     COPY("Copy to album")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoPagerScreen(
     onBack: () -> Unit,
@@ -170,6 +174,10 @@ fun PhotoPagerScreen(
     var trimOpen by remember { mutableStateOf(false) }
     var slideshow by remember { mutableStateOf(false) }
     var qrResult by remember { mutableStateOf<QrResult?>(null) }
+    var rateOpen by remember { mutableStateOf(false) }
+    var tagsOpen by remember { mutableStateOf(false) }
+    var currentRating by remember { mutableStateOf(0) }
+    var currentTags by remember { mutableStateOf<List<String>>(emptyList()) }
     val scope = rememberCoroutineScope()
 
     if (media.isEmpty()) {
@@ -183,6 +191,13 @@ fun PhotoPagerScreen(
     }
 
     val pagerState = rememberPagerState(initialPage = vm.initialIndex, pageCount = { media.size })
+
+    // Tags and star rating of the photo on screen.
+    LaunchedEffect(current.id) {
+        val repo = context.findApp().container.repository
+        currentRating = runCatching { repo.ratingOf(current.id) }.getOrDefault(0)
+        currentTags = runCatching { repo.tagsFor(current.id) }.getOrDefault(emptyList())
+    }
 
     // Slideshow: advance every 3 seconds until the user taps to stop.
     LaunchedEffect(slideshow) {
@@ -467,6 +482,14 @@ fun PhotoPagerScreen(
                             doContactAvatar()
                         }
                     )),
+                    SheetSection("Organise", listOf(
+                        SheetAction("Rate", R.drawable.ic_star) {
+                            rateOpen = true
+                        },
+                        SheetAction("Tags", R.drawable.ic_tag) {
+                            tagsOpen = true
+                        }
+                    )),
                     SheetSection("Conversion & search", listOf(
                         SheetAction("Convert to PDF", R.drawable.ic_pdf) {
                             onConvertPdf()
@@ -640,6 +663,89 @@ fun PhotoPagerScreen(
                 )
             }
         }
+    }
+
+    if (rateOpen) {
+        AlertDialog(
+            onDismissRequest = { rateOpen = false },
+            title = { Text("Rate this photo") },
+            text = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (i in 1..5) {
+                        IconButton(onClick = {
+                            val next = if (currentRating == i) 0 else i
+                            currentRating = next
+                            scope.launch {
+                                context.findApp().container.repository.setRating(current.id, next)
+                            }
+                            rateOpen = false
+                        }) {
+                            Icon(
+                                painterResource(R.drawable.ic_star),
+                                contentDescription = "$i stars",
+                                tint = if (i <= currentRating) Color(0xFFF5B301)
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { rateOpen = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (tagsOpen) {
+        var newTag by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { tagsOpen = false },
+            title = { Text("Tags") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (currentTags.isEmpty()) {
+                        Text("No tags yet", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            currentTags.forEach { tag ->
+                                AssistChip(
+                                    onClick = {
+                                        currentTags = currentTags - tag
+                                        scope.launch {
+                                            context.findApp().container.repository
+                                                .removeTag(current.id, tag)
+                                        }
+                                    },
+                                    label = { Text("$tag \u00D7") }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = newTag,
+                        onValueChange = { newTag = it },
+                        singleLine = true,
+                        label = { Text("Add a tag") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clean = newTag.trim().lowercase()
+                    if (clean.isNotEmpty() && clean !in currentTags) {
+                        currentTags = (currentTags + clean).sorted()
+                        scope.launch {
+                            context.findApp().container.repository.addTag(current.id, clean)
+                        }
+                    }
+                    newTag = ""
+                    tagsOpen = false
+                }) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { tagsOpen = false }) { Text("Close") }
+            }
+        )
     }
 
     qrResult?.let { qr ->

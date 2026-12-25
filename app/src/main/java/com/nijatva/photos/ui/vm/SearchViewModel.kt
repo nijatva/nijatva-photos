@@ -107,8 +107,10 @@ class SearchViewModel(private val repository: PhotoRepository) : ViewModel() {
         textJob = viewModelScope.launch {
             // Small debounce: typing should not fire a query per keystroke.
             kotlinx.coroutines.delay(220)
-            textIds.value = runCatching { repository.idsWithText(trimmed).toSet() }
-                .getOrDefault(emptySet())
+            textIds.value = runCatching {
+                // The text written inside the photo, plus any tag the user gave it.
+                repository.idsWithText(trimmed).toSet() + repository.idsWithTag(trimmed).toSet()
+            }.getOrDefault(emptySet())
         }
     }
 
