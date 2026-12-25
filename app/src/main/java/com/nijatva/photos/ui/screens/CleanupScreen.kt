@@ -18,6 +18,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -48,6 +49,8 @@ fun CleanupScreen(onBack: () -> Unit, onOpenStorage: () -> Unit = {}) {
 
     val duplicateGroups by vm.duplicateGroups.collectAsStateWithLifecycle()
     val largeFiles by vm.largeFiles.collectAsStateWithLifecycle()
+    val similarGroups by vm.similarGroups.collectAsStateWithLifecycle()
+    val similarProgress by vm.similarProgress.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { vm.load() }
 
@@ -100,6 +103,50 @@ fun CleanupScreen(onBack: () -> Unit, onOpenStorage: () -> Unit = {}) {
                         Column(Modifier.padding(12.dp)) {
                             group.forEach { item -> CleanupRow(item, vm) }
                         }
+                    }
+                }
+            }
+
+            // ---- Similar photos: perceptual hash, on demand ----
+            item {
+                Text(
+                    "Similar photos",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            item {
+                val progress = similarProgress
+                when {
+                    progress != null -> Column {
+                        Text(
+                            "Comparing photos\u2026 ${progress.first} / ${progress.second}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                if (progress.second > 0) {
+                                    progress.first.toFloat() / progress.second
+                                } else 0f
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    similarGroups.isEmpty() -> Button(onClick = { vm.findSimilar() }) {
+                        Text("Find similar photos")
+                    }
+                    else -> Text(
+                        "${similarGroups.size} group(s) of photos that look alike",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            items(similarGroups) { group ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        group.forEach { item -> CleanupRow(item, vm) }
                     }
                 }
             }

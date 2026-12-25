@@ -45,6 +45,21 @@ class CleanupViewModel(private val repository: PhotoRepository) : ViewModel() {
     val duplicateGroups = MutableStateFlow<List<List<MediaItem>>>(emptyList())
     val largeFiles = MutableStateFlow<List<MediaItem>>(emptyList())
 
+    /** Groups of photos that look alike (perceptual hash). Filled on demand - it is slow. */
+    val similarGroups = MutableStateFlow<List<List<MediaItem>>>(emptyList())
+    val similarProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    fun findSimilar() {
+        if (similarProgress.value != null) return
+        viewModelScope.launch {
+            similarProgress.value = 0 to 0
+            similarGroups.value = repository.similarGroups { done, total ->
+                similarProgress.value = done to total
+            }
+            similarProgress.value = null
+        }
+    }
+
     fun load() {
         viewModelScope.launch {
             duplicateGroups.value = repository.duplicateGroups()
@@ -59,6 +74,9 @@ class CleanupViewModel(private val repository: PhotoRepository) : ViewModel() {
                 .map { group -> group.filterNot { it.id == mediaId } }
                 .filter { it.size > 1 }
             largeFiles.value = largeFiles.value.filterNot { it.id == mediaId }
+            similarGroups.value = similarGroups.value
+                .map { group -> group.filterNot { it.id == mediaId } }
+                .filter { it.size > 1 }
         }
     }
 }

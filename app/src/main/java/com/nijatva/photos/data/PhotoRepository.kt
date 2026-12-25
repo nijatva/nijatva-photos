@@ -135,6 +135,54 @@ class PhotoRepository(
             .map { it.value.sortedByDescending { it.dateTakenMillis } }
     }
 
+    /**
+     * Photos that look alike: their 64-bit difference hashes differ in [maxDistance] bits or
+     * fewer. Works on thumbnails only, and reports progress because it has to hash every photo.
+     */
+    suspend fun similarGroups(
+        maxDistance: Int = 10,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<List<MediaItem>> = withContext(Dispatchers.IO) {
+        val base = cachedMedia.ifEmpty { refresh() }.filter { !it.isVideo }
+        val hashed = ArrayList<Pair<MediaItem, Long>>()
+        base.forEachIndexed { index, item ->
+            mediaSource.perceptualHash(item.uri)?.let { hashed += item to it }
+            onProgress(index + 1, base.size)
+        }
+        val parent = IntArray(hashed.size) { it }
+        fun find(x: Int): Int {
+            var r = x
+            while (parent[r] != r) r = parent[r]
+            var c = x
+            while (parent[c] != c) {
+                val next = parent[c]
+                parent[c] = r
+                c = next
+            }
+            return r
+        }
+        fun union(a: Int, b: Int) {
+            val ra = find(a)
+            val rb = find(b)
+            if (ra != rb) parent[rb] = ra
+        }
+        for (i in hashed.indices) {
+            for (j in i + 1 until hashed.size) {
+                if (java.lang.Long.bitCount(hashed[i].second xor hashed[j].second) <= maxDistance) {
+                    union(i, j)
+                }
+            }
+        }
+        hashed.indices
+            .groupBy { find(it) }
+            .values
+            .filter { it.size > 1 }
+            .map { idxs ->
+                idxs.map { hashed[it].first }.sortedByDescending { it.dateTakenMillis }
+            }
+            .sortedByDescending { it.size }
+    }
+
     /** The largest files on the device (videos and photos). */
     suspend fun largeFiles(): List<MediaItem> = withContext(Dispatchers.IO) {
         val base = cachedMedia.ifEmpty { refresh() }
